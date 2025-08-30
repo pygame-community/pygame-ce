@@ -63,7 +63,7 @@ class Sprite(_HasImageAndRect):
 class DirtySprite(Sprite):
     dirty: int
     blendmode: int
-    source_rect: FRect | Rect
+    source_rect: FRect | Rect | None
     visible: int
     _layer: int
 
