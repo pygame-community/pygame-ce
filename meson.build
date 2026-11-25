@@ -29,10 +29,8 @@ elif host_machine.system() == 'linux'
     plat = 'linux'
 elif host_machine.system() == 'android'
     plat = 'android'
-    error(
-        'The meson buildconfig of pygame-ce does not support android for now.',
-        'However it may be added in the future',
-    )
+elif host_machine.system() == 'ios'
+    plat = 'ios'
 elif host_machine.system() == 'emscripten'
     plat = 'emscripten-@0@'.format(get_option('emscripten_type'))
 else
@@ -141,6 +139,40 @@ elif plat == 'emscripten-pyodide'
         link_args: ['-lSDL2_ttf'],
         dependencies: [freetype_dep]
     )
+elif plat in ['ios', 'android']
+    # The dependencies are cross-compiled by buildconfig/deps/mobile/build-mobile-deps.sh
+    # (cibuildwheel's before-build step), and found with pkg-config. On iOS
+    # they are static libraries, linked into a single extension module; on
+    # Android they are shared libraries, vendored into the wheel by auditwheel.
+    mobile_static = plat == 'ios'
+    sdl_dep = dependency(sdl, static: mobile_static)
+    sdl_image_dep = dependency(
+        sdl_image,
+        static: mobile_static,
+        required: get_option('image'),
+    )
+    sdl_mixer_dep = dependency(
+        sdl_mixer,
+        static: mobile_static,
+        required: get_option('mixer'),
+    )
+    sdl_ttf_dep = dependency(
+        sdl_ttf,
+        static: mobile_static,
+        required: get_option('font'),
+    )
+    freetype_dep = dependency(
+        'freetype2',
+        static: mobile_static,
+        required: get_option('freetype'),
+    )
+    if mobile_static and sdl_ttf_dep.found()
+        # SDL_ttf uses harfbuzz, which is C++.
+        sdl_ttf_dep = declare_dependency(
+            dependencies: [sdl_ttf_dep],
+            link_args: ['-lc++'],
+        )
+    endif
 else
 
 if plat == 'win'
@@ -449,8 +481,18 @@ endif
 
 endif # emscripten
 
-portmidi_dep = dependency('portmidi', required: false)
-if not portmidi_dep.found() and not plat.startswith('emscripten')
+if plat in ['ios', 'android']
+    # portmidi isn't built by build-mobile-deps.sh; the midi option is disabled
+    # for mobile builds in pyproject.toml.
+    portmidi_dep = dependency(
+        'portmidi',
+        static: mobile_static,
+        required: get_option('midi'),
+    )
+else
+    portmidi_dep = dependency('portmidi', required: false)
+endif
+if not portmidi_dep.found() and not plat.startswith('emscripten') and plat not in ['ios', 'android']
     portmidi_dep = declare_dependency(
         include_directories: pg_inc_dirs,
         dependencies: cc.find_library(

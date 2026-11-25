@@ -12,6 +12,9 @@
         "to the devs!");                                                     \
     PG_EXIT(1)
 
+// In a single-module (BUILD_STATIC) build, these helpers are already defined
+// by simd_blitters_avx2.c
+#if !defined(BUILD_STATIC)
 /* helper function that does a runtime check for AVX2. It has the added
  * functionality of also returning 0 if compile time support is missing */
 int
@@ -42,6 +45,7 @@ pg_avx2_at_runtime_but_uncompiled()
     }
     return 0;
 }
+#endif /* !defined(BUILD_STATIC) */
 
 #if defined(__AVX2__) && defined(HAVE_IMMINTRIN_H) && \
     !defined(SDL_DISABLE_IMMINTRIN_H)

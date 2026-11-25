@@ -349,7 +349,9 @@ image_save_ext(PyObject *self, PyObject *arg, PyObject *kwarg)
 #if SDL_VERSION_ATLEAST(3, 0, 0)
                 result = IMG_SaveJPG(surf, name, JPEG_QUALITY) ? 0 : -1;
 #else
-                result = IMG_SaveJPG(surf, name, JPEG_QUALITY);
+                /* Not IMG_SaveJPG: see pg_RWFromFile */
+                SDL_RWops *out = pg_RWFromFile(name, "wb");
+                result = out ? IMG_SaveJPG_RW(surf, out, 1, JPEG_QUALITY) : -1;
 #endif
             }
         }
@@ -366,7 +368,9 @@ image_save_ext(PyObject *self, PyObject *arg, PyObject *kwarg)
 #if SDL_VERSION_ATLEAST(3, 0, 0)
                 result = IMG_SavePNG(surf, name) ? 0 : -1;
 #else
-                result = IMG_SavePNG(surf, name);
+                /* Not IMG_SavePNG: see pg_RWFromFile */
+                SDL_RWops *out = pg_RWFromFile(name, "wb");
+                result = out ? IMG_SavePNG_RW(surf, out, 1) : -1;
 #endif
             }
             /*Py_END_ALLOW_THREADS; */

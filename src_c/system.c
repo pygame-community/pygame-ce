@@ -65,6 +65,7 @@ pg_system_get_pref_path(PyObject *self, PyObject *args, PyObject *kwargs)
         return NULL;
     }
 
+    PG_ANDROID_JNI_CHECK(NULL);
     char *path = SDL_GetPrefPath(org, project);
     if (path == NULL) {
         return RAISE(pgExc_SDLError, SDL_GetError());
@@ -79,6 +80,7 @@ pg_system_get_pref_path(PyObject *self, PyObject *args, PyObject *kwargs)
 static PyObject *
 pg_system_get_pref_locales(PyObject *self, PyObject *_null)
 {
+    PG_ANDROID_JNI_CHECK(NULL);
     PyObject *ret_list = PyList_New(0);
     if (!ret_list) {
         return NULL;
@@ -182,6 +184,7 @@ pg_system_get_power_state(PyObject *self, PyObject *_null)
     PyObject *return_kwargs;
     PyObject *sec_py, *pct_py;
 
+    PG_ANDROID_JNI_CHECK(NULL);
     power_state = SDL_GetPowerInfo(&sec, &pct);
 
     if (power_state == SDL_POWERSTATE_UNKNOWN) {

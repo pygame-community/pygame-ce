@@ -100,7 +100,9 @@ _display_state_cleanup(_DisplayState *state)
 // (this code block is copied by window.c)
 #ifndef BUILD_STATIC
 
-#if !defined(__APPLE__)
+// The mac icon is only installed on macOS, not iOS. (TargetConditionals.h is
+// included by SDL's headers on Apple platforms.)
+#if !defined(__APPLE__) || (defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE)
 static char *icon_defaultname = "pygame_icon.bmp";
 static int icon_colorkey = 0;
 #else

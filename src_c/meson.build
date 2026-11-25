@@ -1,6 +1,16 @@
-if plat.startswith('emscripten')  # single build
+if plat.startswith('emscripten') or plat == 'ios'  # single build
 
 base_files = ['base.c', 'bitmask.c', 'rotozoom.c', 'SDL_gfx/SDL_gfxPrimitives.c']
+if plat == 'ios'
+    # SIMD code that base.c doesn't #include directly.
+    base_files += [
+        'simd_surface_fill_avx2.c',
+        'simd_surface_fill_sse2.c',
+        'simd_transform_avx2.c',
+        'simd_transform_sse2.c',
+        'scale_mmx.c',
+    ]
+endif
 cython_files = [
     'cython/pygame/_sdl2/audio.pyx',
     'cython/pygame/_sdl2/mixer.pyx',
@@ -8,7 +18,9 @@ cython_files = [
     'cython/pygame/_sdl2/video.pyx',
 ]
 
-# make one big shared build on emscripten
+# Make one big shared build on emscripten and iOS. On iOS, SDL and the other
+# dependencies are static libraries; linking them into several extension
+# modules would give each module its own copy of SDL (and its global state).
 pygame = py.extension_module(
     'base',
     base_files + cython_files,
@@ -349,7 +361,8 @@ if plat == 'win'
             pg_camera_link += link_arg
         endif
     endforeach
-elif plat == 'linux'
+elif plat in ['linux', 'android']
+    # Android is a __unix__ platform, so _camera.c expects the V4L2 backend.
     pg_camera_sources += 'camera_v4l2.c'
 endif
 

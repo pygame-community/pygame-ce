@@ -1,8 +1,17 @@
+import importlib.util
 import unittest
 
 import pygame
 
+# pygame.midi is optional: it needs portmidi, which isn't available on every
+# platform (e.g. iOS and Android).
+skip_if_no_midi = unittest.skipIf(
+    importlib.util.find_spec("pygame.pypm") is None,
+    "pygame.midi is not available (built without portmidi)",
+)
 
+
+@skip_if_no_midi
 class MidiInputTest(unittest.TestCase):
     __tags__ = ["interactive"]
 
@@ -70,6 +79,7 @@ class MidiInputTest(unittest.TestCase):
         self.assertIsNone(self.midi_input._input)
 
 
+@skip_if_no_midi
 class MidiOutputTest(unittest.TestCase):
     __tags__ = ["interactive"]
 
@@ -229,6 +239,7 @@ class MidiOutputTest(unittest.TestCase):
         self.assertEqual(self.midi_output._aborted, 1)
 
 
+@skip_if_no_midi
 class MidiModuleTest(unittest.TestCase):
     """Midi module tests that require midi hardware or midi.init().
 
@@ -322,6 +333,7 @@ class MidiModuleTest(unittest.TestCase):
         self.assertTrue(0 <= mtime < 100)
 
 
+@skip_if_no_midi
 class MidiModuleNonInteractiveTest(unittest.TestCase):
     """Midi module tests that do not require midi hardware or midi.init().
 
