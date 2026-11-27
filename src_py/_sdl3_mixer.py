@@ -33,23 +33,25 @@ get_decoders = _sdl3_mixer_c.get_decoders
 
 class _MixerInternals:
     def __init__(self) -> None:
-        # Used for object cleanup when quit() is called.
-        self._mixers = weakref.WeakSet()
-        self._tracks = weakref.WeakSet()
-        self._audios = weakref.WeakSet()
-        self._audio_decoders = weakref.WeakSet()
+        # Used for object cleanup when quit() is called. Keyed by id() rather
+        # than WeakSets, so objects are tracked by identity even if a subclass
+        # defines __eq__ (or is unhashable).
+        self._mixers = weakref.WeakValueDictionary()
+        self._tracks = weakref.WeakValueDictionary()
+        self._audios = weakref.WeakValueDictionary()
+        self._audio_decoders = weakref.WeakValueDictionary()
 
     def add_mixer_ref(self, mixer: "Mixer") -> None:
-        self._mixers.add(mixer)
+        self._mixers[id(mixer)] = mixer
 
     def add_track_ref(self, track: "Track") -> None:
-        self._tracks.add(track)
+        self._tracks[id(track)] = track
 
     def add_audio_ref(self, audio_obj: "Audio") -> None:
-        self._audios.add(audio_obj)
+        self._audios[id(audio_obj)] = audio_obj
 
     def add_audio_decoder_ref(self, decoder: "AudioDecoder") -> None:
-        self._audio_decoders.add(decoder)
+        self._audio_decoders[id(decoder)] = decoder
 
     def destroy_all_dynamic_objects(self) -> None:
         """Before quitting the mixer subsystem, we need to invalidate our
@@ -62,24 +64,27 @@ class _MixerInternals:
         destroys all of its own tracks internally (and, unlike MIX_Audio,
         tracks are not reference-counted), so destroying a Track after its
         Mixer is already gone would double free it.
+
+        Destroying a Track releases the GIL, so other Tracks' stopped callbacks
+        can run meanwhile and create new objects. So each collection is
+        drained until empty, rather than iterated directly (which raises if
+        it changes size) or iterated over a snapshot (which would miss a new
+        Track, leaving MIX_DestroyMixer to free it out from under its Python
+        object).
         """
 
-        for track in self._tracks:
-            track._destroy()
-
-        for audio_obj in self._audios:
-            audio_obj._destroy()
-
-        for decoder in self._audio_decoders:
-            decoder._destroy()
-
-        for mixer in self._mixers:
-            mixer._destroy()
-
-        self._tracks.clear()
-        self._audios.clear()
-        self._audio_decoders.clear()
-        self._mixers.clear()
+        for objects in (
+            self._tracks,
+            self._audios,
+            self._audio_decoders,
+            self._mixers,
+        ):
+            while True:
+                try:
+                    _, obj = objects.popitem()
+                except KeyError:  # empty
+                    break
+                obj._destroy()
 
 
 _internals = _MixerInternals()
@@ -207,13 +212,26 @@ class Track(_sdl3_mixer_c.Track):
         _sdl3_mixer_c.Track.__init__(self, mixer)
         _internals.add_track_ref(self)
 
+        # The C layer holds the AudioStream's _state (which owns the SDL
+        # stream, so it has to stay alive while the track reads from it),
+        # and this maps it back to the AudioStream for get_audiostream.
+        self._audiostream: audio.AudioStream | None = None
+
+    def _destroy(self) -> None:
+        _sdl3_mixer_c.Track._destroy(self)
+        self._audiostream = None
+
+    def set_audio(self, audio: Audio | None) -> None:
+        _sdl3_mixer_c.Track.set_audio(self, audio)
+        self._audiostream = None
+
     def set_audiostream(self, audiostream: audio.AudioStream | None) -> None:
         if not self._valid:
             raise pygame.error("Dead Track, the track was destroyed")
 
         if isinstance(audiostream, audio.AudioStream):
             audiostream._check_valid()
-            _sdl3_mixer_c.Track.set_audiostream(self, audiostream)
+            _sdl3_mixer_c.Track.set_audiostream(self, audiostream._state)
         elif audiostream is None:
             _sdl3_mixer_c.Track.set_audiostream(self, None)
         else:
@@ -221,6 +239,17 @@ class Track(_sdl3_mixer_c.Track):
                 "audiostream argument must be an AudioStream or None, "
                 f"received {type(audiostream)}"
             )
+
+        self._audiostream = audiostream
+
+    def get_audiostream(self) -> audio.AudioStream | None:
+        if _sdl3_mixer_c.Track.get_audiostream(self) is None:
+            return None
+        return self._audiostream
+
+    def set_filestream(self, file) -> None:
+        _sdl3_mixer_c.Track.set_filestream(self, file)
+        self._audiostream = None
 
 
 class AudioDecoder(_sdl3_mixer_c.AudioDecoder):

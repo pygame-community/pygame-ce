@@ -437,6 +437,7 @@ class AudioStream:
             raise TypeError(
                 f"AudioStream bind argument must be LogicalAudioDevice, received {type(device)}"
             )
+        device._check_valid()
 
         _base_audio.bind_audio_stream(device._state, self._state)
         self._device = device
@@ -740,9 +741,11 @@ class AudioInternals:
         self._id_to_device = weakref.WeakValueDictionary()
 
         # Exclusively used for AudioStream cleanup when quit() is called.
-        self._audio_streams = weakref.WeakSet()
+        # Keyed by id() rather than WeakSets, so objects are tracked by
+        # identity even if a subclass defines __eq__ (or is unhashable).
+        self._audio_streams = weakref.WeakValueDictionary()
         # Or for LogicalAudioDevice cleanup.
-        self._logical_devices = weakref.WeakSet()
+        self._logical_devices = weakref.WeakValueDictionary()
 
     def create_format(self, name: str, value: int) -> AudioFormat:
         audio_format = object.__new__(AudioFormat)
@@ -773,10 +776,10 @@ class AudioInternals:
         return device
 
     def add_stream_ref(self, stream: AudioStream) -> None:
-        self._audio_streams.add(stream)
+        self._audio_streams[id(stream)] = stream
 
     def add_logical_device_ref(self, device: AudioDevice) -> None:
-        self._logical_devices.add(device)
+        self._logical_devices[id(device)] = device
 
     def destroy_all_dynamic_objects(self) -> None:
         """Before quitting the SDL audio subsystem, we need to invalidate our
@@ -788,18 +791,30 @@ class AudioInternals:
 
         The objects are responsible for marking themselves as invalid upon any
         attempted uses.
+
+        Like in _sdl3_mixer, the weak collections are drained or snapshotted
+        rather than iterated directly, since another thread (such as a mixer
+        Track's stopped callback) could add to them meanwhile.
         """
 
-        for stream in self._audio_streams:
+        while True:
+            try:
+                _, stream = self._audio_streams.popitem()
+            except KeyError:  # empty
+                break
             stream._destroy()
 
-        for device in self._id_to_device.values():
+        for device in list(self._id_to_device.values()):
             # These DEFAULT_ handles do not need to be cleaned up,
             # because they are not dynamic
             if device not in (DEFAULT_PLAYBACK_DEVICE, DEFAULT_RECORDING_DEVICE):
                 device._destroy()
 
-        for device in self._logical_devices:
+        while True:
+            try:
+                _, device = self._logical_devices.popitem()
+            except KeyError:  # empty
+                break
             device._destroy()
 
         self._id_to_device.clear()
@@ -807,8 +822,6 @@ class AudioInternals:
         self._id_to_device[DEFAULT_RECORDING_DEVICE._state.id] = (
             DEFAULT_RECORDING_DEVICE
         )
-        self._audio_streams.clear()
-        self._logical_devices.clear()
 
 
 _internals = AudioInternals()
