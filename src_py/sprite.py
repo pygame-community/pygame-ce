@@ -248,19 +248,18 @@ class Sprite:
 
         :return: layer as an int, or raise AttributeError.
         """
-        return getattr(self, "_layer")
+        return self._layer
 
     @layer.setter
     def layer(self, value):
-        if not self.alive():
-            setattr(self, "_layer", value)
-        else:
+        if self.alive():
             raise AttributeError(
                 "Can't set layer directly after "
                 "adding to group. Use "
                 "group.change_layer(sprite, new_layer) "
                 "instead."
             )
+        self._layer = value
 
 
 class DirtySprite(Sprite):
@@ -302,8 +301,9 @@ class DirtySprite(Sprite):
         self.blendmode = 0
         self._visible = 1
 
-        # Default 0 unless initialized differently.
-        self._layer = getattr(self, "_layer", 0)
+        # Default 0 unless initialized already
+        if not hasattr(self, "_layer"):
+            self._layer = 0
         self.source_rect = None
         Sprite.__init__(self, *groups)
 
@@ -744,10 +744,9 @@ class LayeredUpdates(AbstractGroup):
             try:
                 layer = sprite.layer
             except AttributeError:
-                layer = self._default_layer
-                setattr(sprite, "_layer", layer)
+                layer = sprite._layer = self._default_layer
         elif hasattr(sprite, "_layer"):
-            setattr(sprite, "_layer", layer)
+            sprite._layer = layer
 
         sprites = self._spritelist  # speedup
         sprites_layers = self._spritelayers
@@ -936,7 +935,7 @@ class LayeredUpdates(AbstractGroup):
             mid += 1
         sprites.insert(mid, sprite)
         if hasattr(sprite, "_layer"):
-            setattr(sprite, "_layer", new_layer)
+            sprite._layer = new_layer
 
         # add layer info
         sprites_layers[sprite] = new_layer
