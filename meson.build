@@ -423,6 +423,14 @@ if not sdl_mixer_dep.found()
     )
 endif
 
+if sdl_mixer_dep.found() and cc.get_argument_syntax() != 'msvc'
+    sdl_mixer_dep = declare_dependency(
+        dependencies: sdl_mixer_dep,
+        compile_args: ['-U_XOPEN_SOURCE'],
+    )
+endif
+
+
 sdl_ttf_dep = dependency(sdl_ttf, required: false)
 if not sdl_ttf_dep.found()
     sdl_ttf_dep = declare_dependency(
