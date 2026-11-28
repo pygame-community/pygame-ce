@@ -329,29 +329,6 @@ class DirtySprite(Sprite):
     def visible(self, value):
         self._set_visible(value)
 
-    @property
-    def layer(self):
-        """
-        Layer property can only be set before the sprite is added to a group,
-        after that it is read only and a sprite's layer in a group should be
-        set via the group's change_layer() method.
-
-        Overwrites dynamic property from sprite class for speed.
-        """
-        return self._layer
-
-    @layer.setter
-    def layer(self, value):
-        if not self.alive():
-            self._layer = value
-        else:
-            raise AttributeError(
-                "Can't set layer directly after "
-                "adding to group. Use "
-                "group.change_layer(sprite, new_layer) "
-                "instead."
-            )
-
     def __repr__(self):
         return (
             f"<{self.__class__.__name__} DirtySprite(in {len(self.groups())} groups)>"
