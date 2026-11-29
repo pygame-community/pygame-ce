@@ -82,24 +82,24 @@ def get_urls(x86=True, x64=True):
         '27f5179346a0b0db80c4dd1769c7c9d62b9a91f3'
         ],
         [
-        'https://github.com/libsdl-org/SDL/releases/download/release-3.4.0/SDL3-devel-3.4.0-VC.zip',
-        'e3c79c1bde7a4b2064d1cd660d357e82a7f7e856'
+        'https://github.com/libsdl-org/SDL/releases/download/release-3.4.20/SDL3-devel-3.4.20-VC.zip',
+        'a95aee2e4d17508869a633ce9193ef9af55f098e'
         ],
         [
         'https://github.com/pygame-community/SDL_image/releases/download/2.8.13-pgce/SDL2_image-devel-2.8.13-VCpgce.zip',
         'ca1d7f6f8bf8ffdd2ed4cbb8d1439cfb6385ca9f'
         ],
         [
-        'https://github.com/libsdl-org/SDL_image/releases/download/release-3.4.0/SDL3_image-devel-3.4.0-VC.zip',
-        'f4e077729ee5d1277bf961d78d49d4ae3b9308b6'
+        'https://github.com/libsdl-org/SDL_image/releases/download/release-3.4.8/SDL3_image-devel-3.4.8-VC.zip',
+        'dce3dd1b8f17ef843646e79058a90c2309292728'
         ],
         [
         'https://github.com/libsdl-org/SDL_ttf/releases/download/release-3.2.2/SDL3_ttf-devel-3.2.2-VC.zip',
         '3786bc016d89ca4cf9739e4d342ca29e3e29c137'
         ],
         [
-        'https://github.com/libsdl-org/SDL_mixer/releases/download/release-3.2.2/SDL3_mixer-devel-3.2.2-VC.zip',
-        '08f249449d89eda826db548fcefcba759d97245d'
+        'https://github.com/libsdl-org/SDL_mixer/releases/download/release-3.2.4/SDL3_mixer-devel-3.2.4-VC.zip',
+        'a51ff4749fd7c424c5998b729d42ea57f63c177e'
         ],
         # freetype, portmidi, SDL2_mixer and SDL2_ttf for both x86 and x64,
         # built by .github/workflows/build-win-prebuilt.yml
@@ -209,12 +209,12 @@ def place_downloaded_prebuilts(temp_dir, move_to_dir, x86=True, x64=True):
         copy(
             os.path.join(
                 temp_dir,
-                'SDL3_image-devel-3.4.0-VC/SDL3_image-3.4.0'
+                'SDL3_image-devel-3.4.8-VC/SDL3_image-3.4.8'
             ),
             os.path.join(
                 move_to_dir,
                 prebuilt_dir,
-                'SDL3_image-3.4.0'
+                'SDL3_image-3.4.8'
             )
         )
         copy(
@@ -231,12 +231,12 @@ def place_downloaded_prebuilts(temp_dir, move_to_dir, x86=True, x64=True):
         copy(
             os.path.join(
                 temp_dir,
-                'SDL3_mixer-devel-3.2.2-VC/SDL3_mixer-3.2.2'
+                'SDL3_mixer-devel-3.2.4-VC/SDL3_mixer-3.2.4'
             ),
             os.path.join(
                 move_to_dir,
                 prebuilt_dir,
-                'SDL3_mixer-3.2.2'
+                'SDL3_mixer-3.2.4'
             )
         )
         copy(
@@ -275,12 +275,12 @@ def place_downloaded_prebuilts(temp_dir, move_to_dir, x86=True, x64=True):
         copy(
             os.path.join(
                 temp_dir,
-                'SDL3-devel-3.4.0-VC/SDL3-3.4.0'
+                'SDL3-devel-3.4.20-VC/SDL3-3.4.20'
             ),
             os.path.join(
                 move_to_dir,
                 prebuilt_dir,
-                'SDL3-3.4.0'
+                'SDL3-3.4.20'
             )
         )
 

@@ -82,6 +82,19 @@ class ImageModuleTest(unittest.TestCase):
         with open(f, "rb") as f:
             surf = pygame.image.load(f)
 
+    def test_load_gif_transparency(self):
+        """GIF transparency should load as an 8 bit surface with a colorkey.
+
+        SDL3_image 3.4.0-3.4.6 loaded GIFs as RGBA32 with per-pixel alpha
+        instead of an indexed surface with a colorkey.
+        """
+        # alien1.gif's top-left pixel is its transparent color
+        surf = pygame.image.load(example_path("data/alien1.gif"))
+
+        self.assertEqual(surf.get_bitsize(), 8)
+        self.assertEqual(surf.get_colorkey(), (128, 8, 113, 255))
+        self.assertEqual(surf.get_at((0, 0)), surf.get_colorkey())
+
     def testLoadBytesIO(self):
         """to see if we can load images with BytesIO."""
         files = [
