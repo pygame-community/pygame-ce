@@ -62,6 +62,13 @@ def get_fake_sound_duration(duration_ms: int) -> mixer.Sound:
     return mixer.Sound(buffer=audio_buf)
 
 
+def setUpModule():
+    # The polling loops here use pygame.time.get_ticks(), which returns 0 until
+    # the SDL timer is started. An earlier test module's pygame.quit() can stop
+    # it, so start it explicitly (time.wait() does this as a side effect).
+    pygame.time.wait(0)
+
+
 ############################## MODULE LEVEL TESTS #############################
 
 
@@ -754,14 +761,17 @@ class MixerPlaybackTest(unittest.TestCase):
         mixer.unpause()  # legal to call with nothing playing
         mixer.pause()
 
-        sound = get_fake_sound_duration(10)
+        # Long enough that it can't finish before the next statement runs.
+        sound = get_fake_sound_duration(50)
 
         # Playback starts even if pause() was the last call.
         sound.play()
         self.assertTrue(mixer.get_busy())
 
         mixer.pause()
-        pygame.time.wait(30)  # 3x the sound length
+        # mixer.pause() pauses every channel, so there is no unpaused control
+        # channel to observe audio progress with; fall back to a fixed wait.
+        pygame.time.wait(100)  # 2x the sound length
         self.assertTrue(
             mixer.get_busy(), "a paused channel stays busy past the sound length"
         )
@@ -774,15 +784,19 @@ class MixerPlaybackTest(unittest.TestCase):
 
     def test_fadeout(self):
         """fadeout() fades and stops all channels within the fade time."""
-        sound = get_fake_sound_duration(500)
+        sound = get_fake_sound_duration(1000)
         sound.play()
         sound.play()
 
         mixer.fadeout(50)
-        pygame.time.wait(1)
-        self.assertTrue(mixer.get_busy())  # still fading right after
-        pygame.time.wait(75)
-        self.assertFalse(mixer.get_busy())  # faded out and stopped
+        self.assertTrue(mixer.get_busy(), "channels should still be fading")
+
+        # Poll with a ceiling for slow test runners, still well short of the
+        # sound length so only the fade can have stopped it.
+        start = pygame.time.get_ticks()
+        while mixer.get_busy() and pygame.time.get_ticks() - start < 300:
+            pygame.time.wait(1)
+        self.assertFalse(mixer.get_busy(), "fadeout should stop playback")
 
     def test_stop__discards_queue(self):
         """stop() discards a queued Sound rather than advancing to it."""
@@ -833,6 +847,17 @@ class ChannelTypeTest(unittest.TestCase):
         if mixer.get_init() is None:
             mixer.init()
 
+    def tearDown(self):
+        # Tests here drive channel playback, volume and end events. Reset that
+        # state so nothing leaks into the next test, even if an assert failed
+        # early. Channel.play() doesn't reset volume, unlike Sound.play().
+        if mixer.get_init() is not None:
+            mixer.stop()
+            for i in range(mixer.get_num_channels()):
+                ch = mixer.Channel(i)
+                ch.set_volume(1.0)
+                ch.set_endevent()
+
     def test_channel_alias(self):
         """Check if pygame.Channel is present and the correct type."""
         self.assertIs(pygame.Channel, pygame.mixer.Channel)
@@ -865,18 +890,19 @@ class ChannelTypeTest(unittest.TestCase):
 
     def test_fadeout(self):
         """Test fadeout exists, and stops playback in reasonable time."""
-
-        filename = example_path(os.path.join("data", "house_lo.wav"))
-        sound = mixer.Sound(filename)
+        sound = get_fake_sound_duration(1000)
 
         ch = mixer.Channel(0)
         ch.play(sound)
         ch.fadeout(50)
-        pygame.time.wait(1)
-        self.assertTrue(ch.get_busy())  # After 1 ms it is still running
-        pygame.time.wait(75)
-        self.assertFalse(ch.get_busy())  # After 75 ms it should be stopped
-        ch.stop()  # just to be sure
+        self.assertTrue(ch.get_busy(), "channel should still be fading")
+
+        # Poll with a ceiling for slow test runners, still well short of the
+        # sound length so only the fade can have stopped it.
+        start = pygame.time.get_ticks()
+        while ch.get_busy() and pygame.time.get_ticks() - start < 300:
+            pygame.time.wait(1)
+        self.assertFalse(ch.get_busy(), "fadeout should stop playback")
 
     def test_get_busy(self):
         """Ensure an idle channel's busy state is correct."""
@@ -895,10 +921,7 @@ class ChannelTypeTest(unittest.TestCase):
 
         ch = mixer.Channel(0)
         ch.play(sound)
-        try:
-            self.assertTrue(ch.get_busy())
-        finally:
-            ch.stop()
+        self.assertTrue(ch.get_busy())
 
     def test_queue_and_get(self):
         """Test channel queue system."""
@@ -909,54 +932,49 @@ class ChannelTypeTest(unittest.TestCase):
         ch0 = mixer.Channel(0)
         ch1 = mixer.Channel(1)
 
-        try:
-            ch0.play(sound2)
-            ch0.queue(sound1)
-            ch0.play(sound2)
-            self.assertIsNone(ch0.get_queue(), "play should nullify queue")
-            ch0.stop()
+        ch0.play(sound2)
+        ch0.queue(sound1)
+        ch0.play(sound2)
+        self.assertIsNone(ch0.get_queue(), "play should nullify queue")
+        ch0.stop()
 
-            ch1.play(sound1, loops=-1)  # loop so can't end on its own
-            ch1.queue(sound2)
-            ch1.stop()  # stop() discards the queue
-            self.assertIsNone(
-                ch1.get_sound(), "stop should not advance to the queued sound"
-            )
-            ch1.stop()  # Just in case
+        ch1.play(sound1, loops=-1)  # loop so can't end on its own
+        ch1.queue(sound2)
+        ch1.stop()  # stop() discards the queue
+        self.assertIsNone(
+            ch1.get_sound(), "stop should not advance to the queued sound"
+        )
+        ch1.stop()  # Just in case
 
-            # fadeout() is not a hard stop: the queued sound still plays once
-            # the fade completes (this differs from stop()).
-            ch1.play(sound1, loops=-1)  # loop so can't end on its own
-            ch1.queue(sound2)
-            ch1.fadeout(10)
-            advanced_after_fadeout = False
-            start = pygame.time.get_ticks()
-            while pygame.time.get_ticks() - start < 200:
-                pygame.time.wait(1)
-                if ch1.get_sound() == sound2:
-                    advanced_after_fadeout = True
-                    break
-            self.assertTrue(
-                advanced_after_fadeout, "fadeout should let the queued sound play"
-            )
-            ch1.stop()  # Just in case
+        # fadeout() is not a hard stop: the queued sound still plays once
+        # the fade completes (this differs from stop()).
+        ch1.play(sound1, loops=-1)  # loop so can't end on its own
+        ch1.queue(sound2)
+        ch1.fadeout(10)
+        advanced_after_fadeout = False
+        start = pygame.time.get_ticks()
+        while pygame.time.get_ticks() - start < 200:
+            pygame.time.wait(1)
+            if ch1.get_sound() == sound2:
+                advanced_after_fadeout = True
+                break
+        self.assertTrue(
+            advanced_after_fadeout, "fadeout should let the queued sound play"
+        )
+        ch1.stop()  # Just in case
 
-            # If we play a 10 ms sound, and queue a 300 ms sound, we should
-            # see that it has advanced to the queued sound within 100 ms.
-            ch1.play(sound1)
-            ch1.queue(sound2)
-            advanced_to_sound2 = False
-            start = pygame.time.get_ticks()
-            while pygame.time.get_ticks() - start < 200:
-                pygame.time.wait(1)
-                if ch1.get_sound() is sound2:
-                    advanced_to_sound2 = True
-                    break
-            self.assertTrue(advanced_to_sound2)
-
-        finally:
-            ch0.stop()
-            ch1.stop()
+        # If we play a 10 ms sound, and queue a 300 ms sound, we should
+        # see that it has advanced to the queued sound within 100 ms.
+        ch1.play(sound1)
+        ch1.queue(sound2)
+        advanced_to_sound2 = False
+        start = pygame.time.get_ticks()
+        while pygame.time.get_ticks() - start < 200:
+            pygame.time.wait(1)
+            if ch1.get_sound() is sound2:
+                advanced_to_sound2 = True
+                break
+        self.assertTrue(advanced_to_sound2)
 
     def test_play__rejects_non_sound(self):
         """Channel.play requires a Sound argument."""
@@ -976,13 +994,10 @@ class ChannelTypeTest(unittest.TestCase):
 
         ch = mixer.Channel(0)
         self.assertIsNone(ch.get_sound())
-        try:
-            ch.queue(sound)
-            self.assertIs(ch.get_sound(), sound)
-            self.assertIsNone(ch.get_queue())
-            self.assertTrue(ch.get_busy())
-        finally:
-            ch.stop()
+        ch.queue(sound)
+        self.assertIs(ch.get_sound(), sound)
+        self.assertIsNone(ch.get_queue())
+        self.assertTrue(ch.get_busy())
 
     def test_get_sound(self):
         """Test get sound initial and when playing"""
@@ -1022,78 +1037,76 @@ class ChannelTypeTest(unittest.TestCase):
         ch.set_volume(0.8)
         self.assertAlmostEqual(ch.get_volume(), 0.8, places=2)
 
-        try:
-            ch.play(sound)
-            self.assertAlmostEqual(ch.get_volume(), 0.8, places=2)
-            ch.set_volume(0.2)
-            self.assertAlmostEqual(ch.get_volume(), 0.2, places=2)
-        finally:
-            ch.stop()
+        ch.play(sound)
+        self.assertAlmostEqual(ch.get_volume(), 0.8, places=2)
+        ch.set_volume(0.2)
+        self.assertAlmostEqual(ch.get_volume(), 0.2, places=2)
 
     def test_pause_unpause(self):
         """Test pausing and unpausing a channel."""
 
-        sound = get_fake_sound_duration(10)
+        # Long enough that it can't finish before the next statement runs.
+        sound = get_fake_sound_duration(50)
 
         ch = mixer.Channel(0)
+        control = mixer.Channel(1)
         ch.unpause()  # Legal to pause and unpause without anything playing
         ch.pause()
 
         # Playing a sound will actually play even if pause was the last thing called
         ch.play(sound)
-        try:
-            self.assertTrue(ch.get_busy())
-            ch.pause()
-            pygame.time.wait(30)
-            self.assertTrue(
-                ch.get_busy(),
-                "paused still = busy, and we've waited 3x duration, so it must be really paused",
-            )
+        self.assertTrue(ch.get_busy())
+        ch.pause()
 
-            ch.unpause()
-            start = pygame.time.get_ticks()
-            while ch.get_busy() and pygame.time.get_ticks() - start < 200:
-                pygame.time.wait(1)
-            self.assertFalse(
-                ch.get_busy(), "unpaused channel should play out and finish"
-            )
-        finally:
-            ch.stop()
+        # Play the same sound unpaused on a control channel. Once it finishes,
+        # audio processing has advanced a full sound length while ch was paused.
+        control.play(sound)
+        start = pygame.time.get_ticks()
+        while control.get_busy() and pygame.time.get_ticks() - start < 200:
+            pygame.time.wait(1)
+        self.assertFalse(control.get_busy(), "control channel should finish")
+        self.assertTrue(ch.get_busy(), "paused channel should still be busy")
+
+        ch.unpause()
+        start = pygame.time.get_ticks()
+        while ch.get_busy() and pygame.time.get_ticks() - start < 200:
+            pygame.time.wait(1)
+        self.assertFalse(ch.get_busy(), "unpaused channel should play out and finish")
 
     def test_play(self):
         """Test active play and params."""
 
-        sound = get_fake_sound_duration(10)
+        # Long enough that it can't finish before the next statement runs.
+        sound = get_fake_sound_duration(50)
 
         ch = mixer.Channel(0)
+        control = mixer.Channel(1)
 
-        try:
-            ch.play(sound)
-            self.assertTrue(ch.get_busy())
-            start = pygame.time.get_ticks()
-            ch_stopped = False
-            while pygame.time.get_ticks() - start < 50:
-                if not ch.get_busy():
-                    ch_stopped = True
-                    break
-                pygame.time.wait(1)
-            self.assertTrue(ch_stopped)
+        ch.play(sound)
+        self.assertTrue(ch.get_busy())
+        start = pygame.time.get_ticks()
+        while ch.get_busy() and pygame.time.get_ticks() - start < 200:
+            pygame.time.wait(1)
+        self.assertFalse(ch.get_busy(), "sound should play out on its own")
 
-            # Looping extends duration
-            ch.stop()
-            ch.play(sound, 100)
-            pygame.time.wait(30)  # 3x duration
-            self.assertTrue(ch.get_busy(), "looping channel should still be playing")
+        # Looping extends duration. Start the looping channel first, then the
+        # same sound unlooped on a control channel: once the control finishes,
+        # a channel that ignored loops would have finished too.
+        ch.play(sound, -1)
+        control.play(sound)
+        start = pygame.time.get_ticks()
+        while control.get_busy() and pygame.time.get_ticks() - start < 200:
+            pygame.time.wait(1)
+        self.assertFalse(control.get_busy(), "control channel should finish")
+        self.assertTrue(ch.get_busy(), "looping channel should still be playing")
 
-            # Maxtime, poll for it to stop with a ceiling for slow test runners
-            ch.stop()
-            ch.play(sound, -1, 50)
-            start = pygame.time.get_ticks()
-            while ch.get_busy() and pygame.time.get_ticks() - start < 200:
-                pygame.time.wait(1)
-            self.assertFalse(ch.get_busy(), "maxtime should have halted the channel")
-        finally:
-            ch.stop()
+        # Maxtime, poll for it to stop with a ceiling for slow test runners
+        ch.stop()
+        ch.play(sound, -1, 50)
+        start = pygame.time.get_ticks()
+        while ch.get_busy() and pygame.time.get_ticks() - start < 200:
+            pygame.time.wait(1)
+        self.assertFalse(ch.get_busy(), "maxtime should have halted the channel")
 
     def test_set_endevent(self):
         """Test setting and sending endevents."""
@@ -1133,8 +1146,6 @@ class ChannelTypeTest(unittest.TestCase):
             )
 
         finally:
-            ch.stop()
-            ch.set_endevent()  # Clear end event
             pygame.display.quit()
 
     def test_get_endevent(self):
@@ -1146,7 +1157,6 @@ class ChannelTypeTest(unittest.TestCase):
         self.assertEqual(ch.get_endevent(), pygame.NOEVENT)
         ch.set_endevent(event_type)
         self.assertEqual(ch.get_endevent(), event_type)
-        ch.set_endevent()  # Clear end event
 
     def test_set_source_location(self):
         ch = mixer.Channel(0)
@@ -1333,15 +1343,21 @@ class SoundTypeTest(unittest.TestCase):
 
     def test_fadeout(self):
         """Ensure Sound.fadeout stops playback within the fade time."""
-        sound = get_fake_sound_duration(200)
+        sound = get_fake_sound_duration(1000)
 
         try:
             sound.play()
             sound.fadeout(50)
-            pygame.time.wait(1)
-            self.assertEqual(sound.get_num_channels(), 1)  # still running
-            pygame.time.wait(75)
-            self.assertEqual(sound.get_num_channels(), 0)  # faded out and stopped
+            self.assertEqual(sound.get_num_channels(), 1, "should still be fading")
+
+            # Poll with a ceiling for slow test runners, still well short of
+            # the sound length so only the fade can have stopped it.
+            start = pygame.time.get_ticks()
+            while sound.get_num_channels() and pygame.time.get_ticks() - start < 300:
+                pygame.time.wait(1)
+            self.assertEqual(
+                sound.get_num_channels(), 0, "fadeout should stop playback"
+            )
         finally:
             sound.stop()
 
@@ -1406,7 +1422,8 @@ class SoundTypeTest(unittest.TestCase):
 
     def test_play(self):
         """Test Sound.play return value and loops/maxtime/fade_ms params."""
-        sound = get_fake_sound_duration(10)
+        # Long enough that it can't finish before the next statement runs.
+        sound = get_fake_sound_duration(50)
 
         try:
             # A plain play picks a channel, returns it, and starts playback
@@ -1417,20 +1434,20 @@ class SoundTypeTest(unittest.TestCase):
 
             # It plays out on its own
             start = pygame.time.get_ticks()
-            ch_stopped = False
-            while pygame.time.get_ticks() - start < 100:
-                if not channel.get_busy():
-                    ch_stopped = True
-                    break
+            while channel.get_busy() and pygame.time.get_ticks() - start < 200:
                 pygame.time.wait(1)
-            self.assertTrue(ch_stopped)
+            self.assertFalse(channel.get_busy(), "sound should play out on its own")
 
-            # loops extends the duration
-            sound.play(loops=-1)
-            pygame.time.wait(30)  # 3x duration
-            self.assertGreater(
-                sound.get_num_channels(), 0, "looping sound should still play"
-            )
+            # loops extends the duration. Start the looping play first, then an
+            # unlooped one as a control: once the control finishes, a play that
+            # ignored loops would have finished too.
+            looping = sound.play(loops=-1)
+            control = sound.play()
+            start = pygame.time.get_ticks()
+            while control.get_busy() and pygame.time.get_ticks() - start < 200:
+                pygame.time.wait(1)
+            self.assertFalse(control.get_busy(), "control play should finish")
+            self.assertTrue(looping.get_busy(), "looping sound should still play")
             sound.stop()
 
             # maxtime halts playback
