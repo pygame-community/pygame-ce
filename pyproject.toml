@@ -3,7 +3,7 @@ name = "pygame-ce"
 version = "2.5.9.dev1"
 description = "Python Game Development"
 readme = "README.rst" # for long description
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = {text = "LGPL v2.1"}
 authors = [{name = "A community project"}]
 classifiers = [
@@ -14,7 +14,6 @@ classifiers = [
     "Programming Language :: Cython",
     "Programming Language :: Python",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
@@ -54,10 +53,10 @@ pygame_ce = 'pygame.__briefcase.pygame_ce:PygameCEGuiBootstrap'
 
 [build-system]
 requires = [
-  "meson-python<=0.20.0",
-  "meson<=1.11.2",
-  "ninja<=1.13.0",
-  "cython<=3.2.9",
+  "meson-python<=0.22.1",
+  "meson<=1.12.1",
+  "ninja<=1.13.2",
+  "cython<=3.3.0",
   "sphinx<=8.2.3",
   "astroid<4.0.0",
   "sphinx-autoapi<=3.6.0",
@@ -78,10 +77,9 @@ install = ['--tags=runtime,python-runtime,pg-tag']
 # but faster. It has been observed to save a couple of minutes of CI time.
 build-frontend = "build[uv]"
 # here we build wheels for all supported python versions. We do not support musllinux
-# and free threaded builds as of now. We also skip Python 3.10 build on ARM Windows
-# because it is very very unlikely to be used (numpy does it too).
-build = "cp3{10,11,12,13,14,15}-* pp311-*"
-skip = ["*-musllinux_*", "cp31?t-*", "cp310-win_arm64"]
+# and free threaded builds as of now.
+build = "cp3{11,12,13,14,15}-* pp311-*"
+skip = ["*-musllinux_*", "cp31?t-*"]
 # build[uv] is verbose by default, so below flag is not needed here
 # build-verbosity = 3
 
@@ -149,11 +147,10 @@ only-binary = ["numpy"]
 
 # 1. skip all 32-bit manylinux (i686)
 # 2. skip all pypy+arm combinations
-# 3. skip pypy 3.11 manylinux and cpython 3.14 manylinux (numpy has newer manylinux
+# 3. skip pypy 3.11 manylinux and cpython 3.14+ manylinux (numpy has newer manylinux
 # wheels for this which is incompatible with our manylinux version)
-# 4. skip all 3.15 (numpy doesn't have release with wheels yet)
 [[tool.cibuildwheel.overrides]]
-select = "{*-manylinux_i686,pp*-*{arm64,aarch64},pp311-manylinux_x86_64,cp314-manylinux_*,cp315-*}"
+select = "{*-manylinux_i686,pp*-*{arm64,aarch64},pp311-manylinux_x86_64,cp3{14,15}-manylinux_*}"
 test-requires = []
 
 # On MacOS 3.15 x86_64 compilation running on an ARM64 runner, with
