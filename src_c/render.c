@@ -1258,7 +1258,8 @@ static PyGetSetDef renderer_getset[] = {
      DOC_SDL2_VIDEO_RENDERER_SCALE, NULL},
     {"target", (getter)renderer_get_target, (setter)renderer_set_target,
      DOC_SDL2_VIDEO_RENDERER_TARGET, NULL},
-    {"vsync", (getter)renderer_get_vsync, (setter)renderer_set_vsync, ""},
+    {"vsync", (getter)renderer_get_vsync, (setter)renderer_set_vsync, "",
+     NULL},
     {NULL, 0, NULL, NULL, NULL}};
 
 static PyMethodDef texture_methods[] = {

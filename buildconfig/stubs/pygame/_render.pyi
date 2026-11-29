@@ -67,7 +67,7 @@ class Renderer:
     def vsync(self) -> int:
         """Get or set the renderer vertical refresh sync interval.
 
-        Valid values have the following meanings:
+        Valid values have the following meaning:
             * ``0``: VSync is disabled.
             * ``1``: Synchronize present with every vertical refresh (standard VSync).
             * ``2``, ``3``, ...: Synchronize present with every second, third, ... vertical refresh.
