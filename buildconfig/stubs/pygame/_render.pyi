@@ -63,6 +63,30 @@ class Renderer:
     def target(self) -> "Texture": ...
     @target.setter
     def target(self, value: "Texture") -> None: ...
+    @property
+    def vsync(self) -> int:
+        """Get or set the renderer vertical refresh sync interval.
+
+        Valid values have the following meanings:
+            * ``0``: VSync is disabled.
+            * ``1``: Synchronize present with every vertical refresh (standard VSync).
+            * ``2``, ``3``, ...: Synchronize present with every second, third, ... vertical refresh.
+            * ``-1``: Adaptive VSync (late swap tearing).
+
+        When setting the VSync, ``False`` is interpreted as ``0`` (disabled) and
+        ``True`` is interpreted as ``1`` (standard VSync).
+
+        A :exc:`pygame.error` may be raised if the requested VSync interval is not supported
+        by the render driver backend.
+
+        .. note:: Disabled and standard VSync are usually universally supported, while
+            intervals greater than ``1`` are more uncommonly supported. Adaptive VSync
+            is rarely supported.
+
+        .. versionadded: 3.0.0
+        """
+    @vsync.setter
+    def vsync(self, value: int | bool) -> None: ...
     @classmethod
     def compose_custom_blend_mode(
         cls, color_mode: SequenceLike[int], alpha_mode: SequenceLike[int]

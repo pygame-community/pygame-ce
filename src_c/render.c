@@ -545,6 +545,34 @@ renderer_set_target(pgRendererObject *self, PyObject *arg, void *closure)
     }
 }
 
+static PyObject *
+renderer_get_vsync(pgRendererObject *self, void *closure)
+{
+    int vsync;
+    RENDERER_ERROR_CHECK(SDL_GetRenderVSync(self->renderer, &vsync))
+    return PyLong_FromLong(vsync);
+}
+
+static int
+renderer_set_vsync(pgRendererObject *self, PyObject *arg, void *closure)
+{
+    int vsync;
+    if (Py_IsTrue(arg)) {
+        vsync = 1;
+    }
+    else if (Py_IsFalse(arg)) {
+        vsync = 0;
+    }
+    else {
+        vsync = PyLong_AsLong(arg);
+        if (PyErr_Occurred()) {
+            return -1;
+        }
+    }
+    RENDERER_PROPERTY_ERROR_CHECK(SDL_SetRenderVSync(self->renderer, vsync))
+    return 0;
+}
+
 static int
 renderer_init(pgRendererObject *self, PyObject *args, PyObject *kwargs)
 {
@@ -1230,6 +1258,7 @@ static PyGetSetDef renderer_getset[] = {
      DOC_SDL2_VIDEO_RENDERER_SCALE, NULL},
     {"target", (getter)renderer_get_target, (setter)renderer_set_target,
      DOC_SDL2_VIDEO_RENDERER_TARGET, NULL},
+    {"vsync", (getter)renderer_get_vsync, (setter)renderer_set_vsync, ""},
     {NULL, 0, NULL, NULL, NULL}};
 
 static PyMethodDef texture_methods[] = {
