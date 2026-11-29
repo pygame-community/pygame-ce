@@ -43,6 +43,22 @@ pgVidInfo_New(const pg_VideoInfo *info);
 static SDL_Renderer *pg_renderer = NULL;
 static SDL_Texture *pg_texture = NULL;
 
+/* Creates the streaming texture the display surface is uploaded to for
+ * SCALED / renderer-backed windows. The display surface is XRGB8888, so its
+ * padding byte is not guaranteed to be opaque. SDL3 defaults textures with an
+ * alpha channel to SDL_BLENDMODE_BLEND (SDL2 defaulted to NONE), which would
+ * make the whole frame transparent, so explicitly disable blending. */
+static SDL_Texture *
+pg_create_display_texture(SDL_Renderer *renderer, int w, int h)
+{
+    SDL_Texture *texture = SDL_CreateTexture(
+        renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, w, h);
+    if (texture) {
+        SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_NONE);
+    }
+    return texture;
+}
+
 typedef struct _display_state_s {
     char *title;
     PyObject *icon;
@@ -936,9 +952,7 @@ pg_ResizeEventWatch(void *userdata, SDL_Event *event)
 
             SDL_DestroyTexture(pg_texture);
 
-            pg_texture =
-                SDL_CreateTexture(pg_renderer, SDL_PIXELFORMAT_ARGB8888,
-                                  SDL_TEXTUREACCESS_STREAMING, w, h);
+            pg_texture = pg_create_display_texture(pg_renderer, w, h);
         }
         return 0;
     }
@@ -1745,9 +1759,7 @@ pg_set_mode(PyObject *self, PyObject *arg, PyObject *kwds)
                     }
 #endif
 
-                    pg_texture = SDL_CreateTexture(
-                        pg_renderer, SDL_PIXELFORMAT_ARGB8888,
-                        SDL_TEXTUREACCESS_STREAMING, w, h);
+                    pg_texture = pg_create_display_texture(pg_renderer, w, h);
                 }
                 surf = PG_CreateSurface(w, h, SDL_PIXELFORMAT_XRGB8888);
                 newownedsurf = surf;
@@ -3208,9 +3220,7 @@ pg_toggle_fullscreen(PyObject *self, PyObject *_null)
                 pg_renderer =
                     SDL_CreateRenderer(win, -1, SDL_RENDERER_SOFTWARE);
 #endif
-                pg_texture =
-                    SDL_CreateTexture(pg_renderer, SDL_PIXELFORMAT_ARGB8888,
-                                      SDL_TEXTUREACCESS_STREAMING, w, h);
+                pg_texture = pg_create_display_texture(pg_renderer, w, h);
             }
 #if SDL_VERSION_ATLEAST(3, 0, 0)
             int enable_intscale = !SDL_GetHintBoolean(
@@ -3361,9 +3371,7 @@ pg_toggle_fullscreen(PyObject *self, PyObject *_null)
                 pg_renderer =
                     SDL_CreateRenderer(win, -1, SDL_RENDERER_SOFTWARE);
 #endif
-                pg_texture =
-                    SDL_CreateTexture(pg_renderer, SDL_PIXELFORMAT_ARGB8888,
-                                      SDL_TEXTUREACCESS_STREAMING, w, h);
+                pg_texture = pg_create_display_texture(pg_renderer, w, h);
             }
 
 #if SDL_VERSION_ATLEAST(3, 0, 0)
