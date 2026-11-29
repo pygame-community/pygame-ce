@@ -55,6 +55,12 @@ pg_create_display_texture(SDL_Renderer *renderer, int w, int h)
         renderer, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, w, h);
     if (texture) {
         SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_NONE);
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+        /* SDL3 textures default to linear filtering, and the SDL2
+         * SDL_HINT_RENDER_SCALE_QUALITY hint pygame used to request "nearest"
+         * no longer exists, so set the scale mode on the texture directly. */
+        SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
+#endif
     }
     return texture;
 }
@@ -1662,8 +1668,8 @@ pg_set_mode(PyObject *self, PyObject *arg, PyObject *kwds)
             if (flags & PGS_SCALED || state->unscaled_render) {
                 if (pg_renderer == NULL) {
 #if !SDL_VERSION_ATLEAST(3, 0, 0)
-                    /* TODO: check if this behaviour is still to be retained
-                     * in SDL3 */
+                    /* In SDL3 this is done per-texture in
+                     * pg_create_display_texture */
                     SDL_SetHintWithPriority(SDL_HINT_RENDER_SCALE_QUALITY,
                                             "nearest", SDL_HINT_DEFAULT);
 #endif
