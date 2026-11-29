@@ -82,7 +82,7 @@ jobs:
           path: ${{ github.workspace }}/pygame_win_deps_${{ matrix.winarch }}
           # The hash of all files in buildconfig manylinux-build and windependencies is
           # the key to the cache. If anything changes here, the deps are built again
-          key: windep-${{ hashFiles('buildconfig/manylinux-build/**') }}-${{ hashFiles('buildconfig/windependencies/*') }}-${{ matrix.winarch }}
+          key: windep-${{ hashFiles('buildconfig/manylinux-build/**') }}-${{ hashFiles('buildconfig/windependencies/*') }}-${{ matrix.winarch }}-${{ matrix.msystem }}
 
       # Setup msys environment
       - uses: msys2/setup-msys2@66cd2cce69caa17b53920067426061ca1de3a884 # v2.32.0
@@ -95,7 +95,6 @@ jobs:
             patch
             mingw-w64-${{ matrix.march }}-gcc
             mingw-w64-${{ matrix.march }}-binutils
-            mingw-w64-${{ matrix.march }}-tools
             mingw-w64-${{ matrix.march }}-autotools
             mingw-w64-${{ matrix.march }}-cmake
             mingw-w64-${{ matrix.march }}-meson
