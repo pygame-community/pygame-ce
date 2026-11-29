@@ -155,7 +155,7 @@ def smoothscale_by(
     """
 
 def get_smoothscale_backend() -> Literal["GENERIC", "SSE2", "NEON"]:
-    """Return smoothscale filter version in use: 'GENERIC', 'MMX', 'SSE', 'SSE2', or 'NEON'.
+    """Return smoothscale filter version in use: 'GENERIC', 'SSE2', or 'NEON'.
 
     Shows whether or not smoothscale is using SIMD acceleration.
     If no acceleration is available then "GENERIC" is returned. The level of
@@ -164,10 +164,12 @@ def get_smoothscale_backend() -> Literal["GENERIC", "SSE2", "NEON"]:
     This function is provided for pygame testing and debugging.
 
     .. versionchanged:: 2.4.0 Added SSE2 and NEON backends, MMX and SSE are deprecated.
+
+    .. versionchanged:: 3.0.0 Removed the deprecated MMX and SSE backends.
     """
 
 def set_smoothscale_backend(backend: Literal["GENERIC", "SSE2", "NEON"]) -> None:
-    """Set smoothscale filter version to one of: 'GENERIC', 'MMX', 'SSE', 'SSE2', or 'NEON'.
+    """Set smoothscale filter version to one of: 'GENERIC', 'SSE2', or 'NEON'.
 
     Sets smoothscale acceleration. Takes a string argument. A value of 'GENERIC'
     turns off acceleration. A value error is raised if type is not
@@ -178,6 +180,8 @@ def set_smoothscale_backend(backend: Literal["GENERIC", "SSE2", "NEON"]) -> None
     be reported. Use this function as a temporary fix only.
 
     .. versionchanged:: 2.4.0 Added SSE2 and NEON backends, MMX and SSE are deprecated.
+
+    .. versionchanged:: 3.0.0 Removed the deprecated MMX and SSE backends.
     """
 
 def chop(surface: Surface, rect: RectLike) -> Surface:
