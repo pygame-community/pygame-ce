@@ -29,6 +29,25 @@
 
 #include "doc/mouse_doc.h"
 
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+/* Returns the default window's renderer if mouse coordinates should be
+ * translated through it, otherwise NULL. Must use the same rule as
+ * _pg_event_to_render_coords in event.c so event.pos and mouse.get_pos
+ * agree, see the TODO there. */
+static SDL_Renderer *
+_pg_get_translating_renderer(void)
+{
+    SDL_Renderer *renderer = SDL_GetRenderer(pg_GetDefaultWindow());
+    SDL_RendererLogicalPresentation mode;
+    if (renderer &&
+        SDL_GetRenderLogicalPresentation(renderer, NULL, NULL, &mode) &&
+        mode != SDL_LOGICAL_PRESENTATION_DISABLED) {
+        return renderer;
+    }
+    return NULL;
+}
+#endif
+
 /* mouse module functions */
 static PyObject *
 mouse_set_pos(PyObject *self, PyObject *args)
@@ -41,6 +60,20 @@ mouse_set_pos(PyObject *self, PyObject *args)
 
     VIDEO_INIT_CHECK();
 
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    {
+        float wx = (float)x, wy = (float)y;
+        SDL_Renderer *sdlRenderer = _pg_get_translating_renderer();
+        if (sdlRenderer != NULL) {
+            /* In SDL3, SDL_GetRenderScale only reports the scale set with
+             * SDL_SetRenderScale, not the logical presentation scale used by
+             * SCALED, so let SDL do the whole conversion. */
+            SDL_RenderCoordinatesToWindow(sdlRenderer, (float)x, (float)y, &wx,
+                                          &wy);
+        }
+        SDL_WarpMouseInWindow(NULL, wx, wy);
+    }
+#else
     {
         SDL_Window *sdlWindow = pg_GetDefaultWindow();
         SDL_Renderer *sdlRenderer = SDL_GetRenderer(sdlWindow);
@@ -60,6 +93,7 @@ mouse_set_pos(PyObject *self, PyObject *args)
     }
 
     SDL_WarpMouseInWindow(NULL, (Uint16)x, (Uint16)y);
+#endif
     Py_RETURN_NONE;
 }
 
@@ -90,25 +124,34 @@ mouse_get_pos(PyObject *self, PyObject *args, PyObject *kwargs)
         SDL_GetMouseState(&x, &y);
 
         {
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+            SDL_Renderer *sdlRenderer = _pg_get_translating_renderer();
+#else
             SDL_Window *sdlWindow = pg_GetDefaultWindow();
             SDL_Renderer *sdlRenderer = SDL_GetRenderer(sdlWindow);
+#endif
             if (sdlRenderer != NULL) {
                 SDL_Rect vprect;
+
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+                /* In SDL3, SDL_GetRenderScale only reports the scale set with
+                 * SDL_SetRenderScale, not the logical presentation scale used
+                 * by SCALED, so let SDL do the whole conversion. The result
+                 * is relative to the viewport, like the SDL2 path below. */
+                SDL_RenderCoordinatesFromWindow(sdlRenderer, x, y, &x, &y);
+                SDL_GetRenderViewport(sdlRenderer, &vprect);
+#else
                 float scalex, scaley;
 
                 SDL_RenderGetScale(sdlRenderer, &scalex, &scaley);
                 SDL_RenderGetViewport(sdlRenderer, &vprect);
 
-#if SDL_VERSION_ATLEAST(3, 0, 0)
-                x = x / scalex;
-                y = y / scaley;
-#else
                 x = (int)(x / scalex);
                 y = (int)(y / scaley);
-#endif
 
                 x -= vprect.x;
                 y -= vprect.y;
+#endif
 
 #if SDL_VERSION_ATLEAST(3, 0, 0)
                 if (x < 0) {
