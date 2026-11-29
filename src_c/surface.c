@@ -475,6 +475,28 @@ _pg_int_conversion_error(PyObject *obj)
     return (obj && PyLong_Check(obj)) ? PyExc_ValueError : PyExc_TypeError;
 }
 
+/* Convert size[index] to an int. The item is fetched once and the same
+ * object decides the exception type, so a sequence that returns different
+ * items on each access cannot change it. Returns 0 with an error set. */
+static int
+_pg_size_item(PyObject *size, Py_ssize_t index, int *out)
+{
+    PyObject *item = PySequence_GetItem(size, index);
+    if (!item) {
+        PyErr_Clear();
+        PyErr_SetString(PyExc_TypeError,
+                        "size needs to be (number width, number height)");
+        return 0;
+    }
+    int ok = pg_IntFromObj(item, out);
+    if (!ok) {
+        PyErr_SetString(_pg_int_conversion_error(item),
+                        "size needs to be (number width, number height)");
+    }
+    Py_DECREF(item);
+    return ok;
+}
+
 static intptr_t
 surface_init(pgSurfaceObject *self, PyObject *args, PyObject *kwds)
 {
@@ -499,20 +521,8 @@ surface_init(pgSurfaceObject *self, PyObject *args, PyObject *kwds)
     }
 
     if (PySequence_Check(size) && PySequence_Length(size) == 2) {
-        if (!pg_IntFromObjIndex(size, 0, &width)) {
-            PyObject *item = PySequence_GetItem(size, 0);
-            PyErr_Clear();
-            PyErr_SetString(_pg_int_conversion_error(item),
-                            "size needs to be (number width, number height)");
-            Py_XDECREF(item);
-            return -1;
-        }
-        if (!pg_IntFromObjIndex(size, 1, &height)) {
-            PyObject *item = PySequence_GetItem(size, 1);
-            PyErr_Clear();
-            PyErr_SetString(_pg_int_conversion_error(item),
-                            "size needs to be (number width, number height)");
-            Py_XDECREF(item);
+        if (!_pg_size_item(size, 0, &width) ||
+            !_pg_size_item(size, 1, &height)) {
             return -1;
         }
     }
