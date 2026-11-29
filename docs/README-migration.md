@@ -32,3 +32,18 @@ Removed the `filename` argument and added `get_debug_info` to get the raw string
 
 ### `__contains__` (`value in rect`)
 Removed the undocumented `__contains__` functionality to check if one rect is completely inside another rect. Use the `contains()` method instead. (The original behavior of checking if the value is a coordinate or dimension is preserved.)
+
+## `Surface`
+
+### Constructor exceptions
+`pygame.Surface()` now raises `TypeError` instead of `ValueError` when an
+argument has the wrong type:
+
+- `size` that is not a sequence of two numbers
+- a `Surface` passed as `depth` together with `masks`
+- a `depth` that is not an integer
+- `masks` that is not a sequence of four numbers
+
+Code that catches `ValueError` around these calls should catch `TypeError`
+(or both) instead. Invalid values of the right type, such as an unsupported
+bit depth, still raise `ValueError`.
