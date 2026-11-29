@@ -931,9 +931,9 @@ class MusicImplementation:
         self._queued_loops = loops
 
     def set_endevent(self, event_type: int, /) -> None:
-        if not isinstance(type, int):
+        if not isinstance(event_type, int):
             raise TypeError(
-                f"'{type(id).__name__}'object cannot be interpreted as an integer"
+                f"'{type(event_type).__name__}'object cannot be interpreted as an integer"
             )
 
         self._end_event = event_type
