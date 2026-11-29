@@ -213,9 +213,9 @@ if plat == 'win'
     elif host_machine.cpu_family().startswith('x86')
         warning('Missing windows prebuilts. Falling back to legacy prebuilts')
 
-        sdl_ver = (sdl_api == 3) ? '3.4.0' : '2.32.10'
-        sdl_image_ver = (sdl_api == 3) ? '3.4.0' : '2.8.13'
-        sdl_mixer_ver = (sdl_api == 3) ? '3.2.2' : '2.9.0'
+        sdl_ver = (sdl_api == 3) ? '3.4.20' : '2.32.10'
+        sdl_image_ver = (sdl_api == 3) ? '3.4.8' : '2.8.13'
+        sdl_mixer_ver = (sdl_api == 3) ? '3.2.4' : '2.9.0'
         sdl_ttf_ver = (sdl_api == 3) ? '3.2.2' : '2.25.0'
 
         arch_suffix = 'x' + host_machine.cpu_family().substring(-2)
