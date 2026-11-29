@@ -886,8 +886,10 @@ static int
 RectExport_init(RectObject *self, PyObject *args, PyObject *kwds)
 {
     if (kwds != NULL && PyDict_Size(kwds) > 0) {
-        PyErr_SetString(PyExc_TypeError,
-                        "Rect constructor does not accept keyword arguments, consider using move_to");
+        PyErr_Format(
+            PyExc_TypeError,
+            "%s constructor does not accept keyword arguments, consider using move_to",
+            ObjectName);
         return -1;
     }
 
