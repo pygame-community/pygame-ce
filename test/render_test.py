@@ -29,6 +29,17 @@ class DrawableObject:
 
 
 @unittest.skipIf(SDL < (3, 0, 0), "SDL2 support for pygame._render is discontinued")
+class RenderModuleTest(unittest.TestCase):
+    def test_get_driver_names(self):
+        names = _render.get_driver_names()
+        self.assertIsInstance(names, list)
+        for name in names:
+            self.assertIsInstance(name, str)
+            self.assertEqual(name, name.lower())
+            self.assertTrue(name.isascii(), "Render driver names must be low-ASCII")
+
+
+@unittest.skipIf(SDL < (3, 0, 0), "SDL2 support for pygame._render is discontinued")
 class RendererTest(unittest.TestCase):
     def setUp(self):
         self.window = pygame.Window(size=(100, 100))
