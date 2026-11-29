@@ -213,6 +213,15 @@ class SurfaceTypeTest(unittest.TestCase):
 
         # a valid type with an invalid value is still a ValueError
         self.assertRaises(ValueError, pygame.Surface, (10, 10), 0, 11)
+        # an integer too large to convert is a ValueError, not a TypeError
+        self.assertRaises(ValueError, pygame.Surface, (1 << 100, 10))
+        self.assertRaises(ValueError, pygame.Surface, (10, 1 << 100))
+        self.assertRaises(ValueError, pygame.Surface, (10, 10), 0, 1 << 100, masks)
+        self.assertRaises(ValueError, pygame.Surface, (10, 10), 0, 1 << 100)
+        # an invalid item inside a four-item masks sequence is a ValueError
+        self.assertRaises(ValueError, pygame.Surface, (10, 10), 0, 32, ("bad", 0, 0, 0))
+        # numbers that convert to an integer depth are still accepted
+        self.assertEqual(pygame.Surface((10, 10), 0, 32.0, masks).get_bitsize(), 32)
 
     def test_get_bounding_rect(self):
         surf = pygame.Surface((70, 70), SRCALPHA, 32)
