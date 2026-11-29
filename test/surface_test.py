@@ -218,6 +218,24 @@ class SurfaceTypeTest(unittest.TestCase):
         self.assertRaises(ValueError, pygame.Surface, (10, 1 << 100))
         self.assertRaises(ValueError, pygame.Surface, (10, 10), 0, 1 << 100, masks)
         self.assertRaises(ValueError, pygame.Surface, (10, 10), 0, 1 << 100)
+
+        # the item that failed conversion decides the type, even if a sequence
+        # returns a different item when accessed again
+        class Shifty:
+            def __init__(self):
+                self.calls = 0
+
+            def __len__(self):
+                return 2
+
+            def __getitem__(self, index):
+                if index > 1:
+                    raise IndexError(index)
+                self.calls += 1
+                return 1 << 100 if self.calls == 1 else "bad"
+
+        self.assertRaises(ValueError, pygame.Surface, Shifty())
+
         # an invalid item inside a four-item masks sequence is a ValueError
         self.assertRaises(ValueError, pygame.Surface, (10, 10), 0, 32, ("bad", 0, 0, 0))
         # numbers that convert to an integer depth are still accepted
