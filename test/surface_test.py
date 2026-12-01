@@ -192,6 +192,55 @@ class SurfaceTypeTest(unittest.TestCase):
         masks = (0x6F0000, 0xFF00, 0xFF, 0)
         self.assertRaises(ValueError, make_surf, 32, 0, masks)
 
+    def test_init_wrong_types_raise_type_error(self):
+        """Arguments of the wrong type raise TypeError, not ValueError."""
+        # size must be a sequence of two numbers
+        self.assertRaises(TypeError, pygame.Surface, 10)
+        self.assertRaises(TypeError, pygame.Surface, (10,))
+        self.assertRaises(TypeError, pygame.Surface, (10, 10, 10))
+        self.assertRaises(TypeError, pygame.Surface, ("a", 10))
+
+        masks = (0xFF0000, 0xFF00, 0xFF, 0)
+        # depth must not be a Surface when masks are given
+        self.assertRaises(
+            TypeError, pygame.Surface, (10, 10), 0, pygame.Surface((1, 1)), masks
+        )
+        # depth must be an integer
+        self.assertRaises(TypeError, pygame.Surface, (10, 10), 0, "32", masks)
+        # masks must be a sequence of four numbers
+        self.assertRaises(TypeError, pygame.Surface, (10, 10), 0, 32, 5)
+        self.assertRaises(TypeError, pygame.Surface, (10, 10), 0, 32, masks[:3])
+
+        # a valid type with an invalid value is still a ValueError
+        self.assertRaises(ValueError, pygame.Surface, (10, 10), 0, 11)
+        # an integer too large to convert is a ValueError, not a TypeError
+        self.assertRaises(ValueError, pygame.Surface, (1 << 100, 10))
+        self.assertRaises(ValueError, pygame.Surface, (10, 1 << 100))
+        self.assertRaises(ValueError, pygame.Surface, (10, 10), 0, 1 << 100, masks)
+        self.assertRaises(ValueError, pygame.Surface, (10, 10), 0, 1 << 100)
+
+        # the item that failed conversion decides the type, even if a sequence
+        # returns a different item when accessed again
+        class Shifty:
+            def __init__(self):
+                self.calls = 0
+
+            def __len__(self):
+                return 2
+
+            def __getitem__(self, index):
+                if index > 1:
+                    raise IndexError(index)
+                self.calls += 1
+                return 1 << 100 if self.calls == 1 else "bad"
+
+        self.assertRaises(ValueError, pygame.Surface, Shifty())
+
+        # an invalid item inside a four-item masks sequence is a ValueError
+        self.assertRaises(ValueError, pygame.Surface, (10, 10), 0, 32, ("bad", 0, 0, 0))
+        # numbers that convert to an integer depth are still accepted
+        self.assertEqual(pygame.Surface((10, 10), 0, 32.0, masks).get_bitsize(), 32)
+
     def test_get_bounding_rect(self):
         surf = pygame.Surface((70, 70), SRCALPHA, 32)
         surf.fill((0, 0, 0, 0))
