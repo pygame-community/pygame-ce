@@ -30,8 +30,8 @@ class DrawableObject:
 
 @unittest.skipIf(SDL < (3, 0, 0), "SDL2 support for pygame._render is discontinued")
 class RenderModuleTest(unittest.TestCase):
-    def test_get_driver_names(self):
-        names = _render.get_driver_names()
+    def test_get_drivers(self):
+        names = _render.get_drivers()
         self.assertIsInstance(names, list)
         for name in names:
             self.assertIsInstance(name, str)

@@ -62,7 +62,7 @@ image_renderer_draw(pgImageObject *self, PyObject *area, PyObject *dest);
 
 /* module-level functions */
 static PyObject *
-render_get_driver_names(PyObject *self, PyObject *_null)
+render_get_drivers(PyObject *self, PyObject *_null)
 {
     int num_drivers = SDL_GetNumRenderDrivers();
     PyObject *names_list = PyList_New(num_drivers);
@@ -1322,8 +1322,7 @@ static PyTypeObject pgImage_Type = {
     .tp_new = PyType_GenericNew, .tp_getset = image_getset};
 
 static PyMethodDef _render_methods[] = {
-    {"get_driver_names", (PyCFunction)render_get_driver_names, METH_NOARGS,
-     ""},
+    {"get_drivers", (PyCFunction)render_get_drivers, METH_NOARGS, ""},
     {NULL, NULL, 0, NULL}};
 
 MODINIT_DEFINE(_render)

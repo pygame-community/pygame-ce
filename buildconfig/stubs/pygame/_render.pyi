@@ -11,11 +11,14 @@ class _DrawableClass(Protocol):
     # Object that has the draw method that accepts area and dest arguments
     def draw(self, area: RectLike | None = None, dest: RectLike | None = None): ...
 
-def get_driver_names() -> list[str]:
-    """Returns a list of available render driver names.
+def get_drivers() -> list[str]:
+    """Returns a list of available render drivers.
 
-    The names are all simple lowercase ASCII identifiers, like "opengl", "vulkan",
+    The drivers are all simple lowercase ASCII identifiers, like "opengl", "vulkan",
     "direct3d12", or "metal".
+
+    These are the drivers with support complied in, they are not guaranteed to be
+    functional.
     """
 
 @final
