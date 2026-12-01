@@ -73,7 +73,7 @@ specific attributes and notes.
 You can also find a list of constants for keyboard keys
 :ref:`here <key-constants-label>`.
 
-::
+.. code-block:: none
 
     Event type                 Attributes/Notes
 
@@ -170,7 +170,7 @@ Here is a list of the new window events.
 All window events have a ``window`` attribute corresponding to the
 :class:`pygame.Window` that generated them.
 
-::
+.. code-block:: none
 
    Event type             Short description and additional attributes
 
@@ -200,7 +200,7 @@ All window events have a ``window`` attribute corresponding to the
 
 On Android, the following events can be generated:
 
-::
+.. code-block:: none
 
    Event type                Short description
 
