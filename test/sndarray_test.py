@@ -134,7 +134,11 @@ class SndarrayTest(unittest.TestCase):
 
         with self.assertWarns(DeprecationWarning):
             pygame.sndarray.use_arraytype("numpy")
+
+        with self.assertWarns(DeprecationWarning):
             self.assertEqual(pygame.sndarray.get_arraytype(), "numpy")
+
+        with self.assertWarns(DeprecationWarning):
             self.assertRaises(ValueError, do_use_arraytype, "not an option")
 
     def test_float32(self):
