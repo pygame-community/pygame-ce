@@ -21,10 +21,20 @@ cython_files = [
 # Make one big shared build on emscripten and iOS. On iOS, SDL and the other
 # dependencies are static libraries; linking them into several extension
 # modules would give each module its own copy of SDL (and its global state).
+pygame_static_link_args = []
+if plat == 'ios'
+    # An iOS app that uses SDL must hand control of UIApplication to SDL, with
+    # SDL_UIKitRunApp(), so that SDL's app delegate runs the app. Nothing in
+    # pygame uses it, so force it to be linked (and exported), so the host
+    # app can find it in this module.
+    pygame_static_link_args += '-Wl,-u,_SDL_UIKitRunApp'
+endif
+
 pygame = py.extension_module(
     'base',
     base_files + cython_files,
     c_args: ['-DBUILD_STATIC=1'],
+    link_args: pygame_static_link_args,
     dependencies: pg_base_deps + [sdl_image_dep, sdl_mixer_dep, sdl_ttf_dep, freetype_dep],
     install: true,
     subdir: pg,
