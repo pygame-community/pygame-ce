@@ -561,6 +561,96 @@ _pg_remove_pending_VIDEOEXPOSE(void *userdata, SDL_Event *event)
  * when this function tries to modify any global state (the mutex is not needed
  * on all branches of this function) */
 #if SDL_VERSION_ATLEAST(3, 0, 0)
+/* SDL2 finger events stayed normalized (0..1), but relative to the render
+ * viewport instead of the whole window, clamped to its edges. SDL3's
+ * SDL_ConvertEventToRenderCoordinates would instead turn them into
+ * (unnormalized) render coordinates, so replicate the SDL2 behavior. */
+static void
+_pg_finger_event_to_viewport(SDL_Renderer *renderer, SDL_Window *window,
+                             SDL_Event *event)
+{
+    int win_w, win_h;
+    SDL_Rect viewport;
+    float x, y;
+
+    if (!SDL_GetWindowSize(window, &win_w, &win_h) ||
+        !SDL_GetRenderViewport(renderer, &viewport) || viewport.w <= 0 ||
+        viewport.h <= 0) {
+        return;
+    }
+
+    /* The result is relative to the viewport origin, in render coordinates,
+     * the same units as the viewport size. */
+    SDL_RenderCoordinatesFromWindow(renderer, event->tfinger.x * win_w,
+                                    event->tfinger.y * win_h, &x, &y);
+
+    event->tfinger.x = SDL_clamp(x / (float)viewport.w, 0.0f, 1.0f);
+    event->tfinger.y = SDL_clamp(y / (float)viewport.h, 0.0f, 1.0f);
+}
+
+/* SDL2 renderers installed an event watch that rewrote mouse and touch event
+ * coordinates into render (logical) coordinates for their window, which is
+ * what makes event.pos line up with the display surface under SCALED. SDL3
+ * dropped that, so do the equivalent conversion here. Only the event types
+ * SDL2 converted are handled, under the same conditions: mouse events only
+ * when the renderer has a logical size (logical presentation), touch events
+ * for any renderer.
+ *
+ * TODO: decide which renderers this should apply to. Options:
+ * - All renderers. Differs from SDL2, e.g. a HIGHDPI window with a renderer
+ *   would get render pixels instead of window coords.
+ * - Only renderers with a logical presentation (current behavior for mouse
+ *   events, matches SDL2).
+ * - Only the SCALED display renderer, leaving manual Renderer users to
+ *   convert explicitly like SDL3 intends (Renderer.coordinates_from_window).
+ *   mouse.get_pos/set_pos should follow whichever rule is chosen. */
+static void
+_pg_event_to_render_coords(SDL_Event *event)
+{
+    SDL_WindowID window_id;
+    switch (event->type) {
+        case SDL_EVENT_MOUSE_MOTION:
+            window_id = event->motion.windowID;
+            break;
+        case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        case SDL_EVENT_MOUSE_BUTTON_UP:
+            window_id = event->button.windowID;
+            break;
+        case SDL_EVENT_MOUSE_WHEEL:
+            window_id = event->wheel.windowID;
+            break;
+        case SDL_EVENT_FINGER_DOWN:
+        case SDL_EVENT_FINGER_UP:
+        case SDL_EVENT_FINGER_MOTION:
+        case SDL_EVENT_FINGER_CANCELED:
+            window_id = event->tfinger.windowID;
+            break;
+        default:
+            return;
+    }
+
+    SDL_Window *window = SDL_GetWindowFromID(window_id);
+    if (!window) {
+        return;
+    }
+    SDL_Renderer *renderer = SDL_GetRenderer(window);
+    if (!renderer) {
+        return;
+    }
+
+    if (event->type >= SDL_EVENT_FINGER_DOWN &&
+        event->type <= SDL_EVENT_FINGER_CANCELED) {
+        _pg_finger_event_to_viewport(renderer, window, event);
+    }
+    else {
+        SDL_RendererLogicalPresentation mode;
+        if (SDL_GetRenderLogicalPresentation(renderer, NULL, NULL, &mode) &&
+            mode != SDL_LOGICAL_PRESENTATION_DISABLED) {
+            SDL_ConvertEventToRenderCoordinates(renderer, event);
+        }
+    }
+}
+
 static bool SDLCALL
 #else
 static int SDLCALL
@@ -576,6 +666,8 @@ pg_event_filter(void *_, SDL_Event *event)
 #endif
 
 #if SDL_VERSION_ATLEAST(3, 0, 0)
+    _pg_event_to_render_coords(event);
+
     if (event->type >= SDL_EVENT_WINDOW_FIRST &&
         event->type <= SDL_EVENT_WINDOW_LAST) {
 #else
@@ -720,6 +812,12 @@ pg_event_filter(void *_, SDL_Event *event)
 #endif
         newupevent.button.clicks = 1;
         newupevent.button.which = event->button.which;
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+        /* So these get converted to render coordinates when they pass back
+         * through this filter, see _pg_event_to_render_coords */
+        newdownevent.button.windowID = newupevent.button.windowID =
+            event->wheel.windowID;
+#endif
 
         /* Use a for loop to simulate multiple events, because SDL 1
          * works that way */
