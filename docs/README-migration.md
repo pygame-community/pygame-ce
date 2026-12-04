@@ -33,6 +33,7 @@ Removed the `filename` argument and added `get_debug_info` to get the raw string
 ### `__contains__` (`value in rect`)
 Removed the undocumented `__contains__` functionality to check if one rect is completely inside another rect. Use the `contains()` method instead. (The original behavior of checking if the value is a coordinate or dimension is preserved.)
 
+<<<<<<< HEAD
 ## `Surface`
 
 ### Constructor errors
@@ -46,3 +47,12 @@ argument has the wrong type or shape:
 Other errors are unchanged. For example, an unsupported bit depth, a `depth` too
 large to fit in an integer, or a `masks` sequence of length four with invalid items
 still raise `ValueError`, and negative sizes still raise `pygame.error`.
+=======
+## `transform`
+
+### Legacy smoothscale backends
+The legacy `"MMX"` and `"SSE"` backends for `transform.smoothscale` have
+been removed. `"GENERIC"`, `"SSE2"`, and `"NEON"` remain. No code changes
+will be needed unless `transform.set_smoothscale_backend` is called with
+one of the removed backends.
+>>>>>>> origin/main
