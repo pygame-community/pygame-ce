@@ -719,12 +719,8 @@ class PixelArrayTypeTest(unittest.TestCase, TestMixin):
 
             # Tuple indices accept the same __index__ implementations as
             # singular indices.
-            self.assertEqual(
-                ar[_CustomIndex(1), 0], sf.map_rgb((255, 0, 0))
-            )
-            self.assertEqual(
-                ar[0, _CustomIndex(3)], sf.map_rgb((0, 0, 255))
-            )
+            self.assertEqual(ar[_CustomIndex(1), 0], sf.map_rgb((255, 0, 0)))
+            self.assertEqual(ar[0, _CustomIndex(3)], sf.map_rgb((0, 0, 255)))
             with self.assertRaises(IndexError):
                 ar[_CustomIndex(ar.shape[0]), 0]
             with self.assertRaises(IndexError):
@@ -917,9 +913,7 @@ class PixelArrayTypeTest(unittest.TestCase, TestMixin):
 
             # Invalid tuple indices must not silently skip assignments.
             pixels_before = [
-                ar[x, y]
-                for x in range(ar.shape[0])
-                for y in range(ar.shape[1])
+                ar[x, y] for x in range(ar.shape[0]) for y in range(ar.shape[1])
             ]
             for invalid_index in (None, object()):
                 with self.assertRaises(TypeError):
@@ -927,9 +921,7 @@ class PixelArrayTypeTest(unittest.TestCase, TestMixin):
                 with self.assertRaises(TypeError):
                     ar[0, invalid_index] = (255, 0, 0)
             pixels_after = [
-                ar[x, y]
-                for x in range(ar.shape[0])
-                for y in range(ar.shape[1])
+                ar[x, y] for x in range(ar.shape[0]) for y in range(ar.shape[1])
             ]
             self.assertEqual(pixels_after, pixels_before)
 
@@ -944,9 +936,7 @@ class PixelArrayTypeTest(unittest.TestCase, TestMixin):
                 target_array[0, _ClosingIndex(value_array)] = value_array
             with self.assertRaises(ValueError):
                 value_array[0, 0]
-            self.assertEqual(
-                target_array[0, 0], target_surface.map_rgb((0, 0, 0))
-            )
+            self.assertEqual(target_array[0, 0], target_surface.map_rgb((0, 0, 0)))
             target_array.close()
 
             closing_array = pygame.PixelArray(pygame.Surface((2, 2)))
