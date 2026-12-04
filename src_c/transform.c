@@ -36,7 +36,6 @@
 
 #include "simd_shared.h"
 #include "simd_transform.h"
-#include "scale.h"
 
 typedef void (*SMOOTHSCALE_FILTER_P)(Uint8 *, Uint8 *, int, int, int, int,
                                      int);
@@ -1322,24 +1321,6 @@ smoothscale_init(struct _module_state *st)
     }
 #endif /* PG_ENABLE_SSE_NEON */
 #endif /* !__EMSCRIPTEN__ */
-#ifdef SCALE_MMX_SUPPORT
-    if (SDL_HasSSE()) {
-        st->filter_type = "SSE";
-        st->filter_shrink_X = filter_shrink_X_SSE;
-        st->filter_shrink_Y = filter_shrink_Y_SSE;
-        st->filter_expand_X = filter_expand_X_SSE;
-        st->filter_expand_Y = filter_expand_Y_SSE;
-        return;
-    }
-    if (SDL_HasMMX()) {
-        st->filter_type = "MMX";
-        st->filter_shrink_X = filter_shrink_X_MMX;
-        st->filter_shrink_Y = filter_shrink_Y_MMX;
-        st->filter_expand_X = filter_expand_X_MMX;
-        st->filter_expand_Y = filter_expand_Y_MMX;
-        return;
-    }
-#endif /* ~SCALE_MMX_SUPPORT */
 
     /* If no accelerated options were selected, falls through to generic */
     st->filter_type = "GENERIC";
@@ -1680,48 +1661,6 @@ surf_set_smoothscale_backend(PyObject *self, PyObject *args, PyObject *kwargs)
         st->filter_expand_X = filter_expand_X_ONLYC;
         st->filter_expand_Y = filter_expand_Y_ONLYC;
     }
-#if defined(SCALE_MMX_SUPPORT)
-    else if (strcmp(type, "MMX") == 0) {
-        if (!SDL_HasMMX()) {
-            return RAISE(PyExc_ValueError,
-                         "MMX not supported on this machine");
-        }
-        if (PyErr_WarnEx(
-                PyExc_DeprecationWarning,
-                "MMX backend is deprecated in favor of new SSE2 backend",
-                1) == -1) {
-            return NULL;
-        }
-        st->filter_type = "MMX";
-        st->filter_shrink_X = filter_shrink_X_MMX;
-        st->filter_shrink_Y = filter_shrink_Y_MMX;
-        st->filter_expand_X = filter_expand_X_MMX;
-        st->filter_expand_Y = filter_expand_Y_MMX;
-    }
-    else if (strcmp(type, "SSE") == 0) {
-        if (!SDL_HasSSE()) {
-            return RAISE(PyExc_ValueError,
-                         "SSE not supported on this machine");
-        }
-        if (PyErr_WarnEx(
-                PyExc_DeprecationWarning,
-                "SSE backend is deprecated in favor of new SSE2 backend",
-                1) == -1) {
-            return NULL;
-        }
-        st->filter_type = "SSE";
-        st->filter_shrink_X = filter_shrink_X_SSE;
-        st->filter_shrink_Y = filter_shrink_Y_SSE;
-        st->filter_expand_X = filter_expand_X_SSE;
-        st->filter_expand_Y = filter_expand_Y_SSE;
-    }
-#else
-    else if (strcmp(st->filter_type, "MMX") == 0 ||
-             strcmp(st->filter_type, "SSE") == 0) {
-        return PyErr_Format(PyExc_ValueError,
-                            "%s not supported on this machine", type);
-    }
-#endif /* ~defined(SCALE_MMX_SUPPORT) */
 #if !defined(__EMSCRIPTEN__)
 #if PG_ENABLE_SSE_NEON
     else if (strcmp(type, "SSE2") == 0) {
