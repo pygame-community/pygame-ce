@@ -493,13 +493,13 @@ surface_init(pgSurfaceObject *self, PyObject *args, PyObject *kwds)
     if (PySequence_Check(size) && PySequence_Length(size) == 2) {
         if ((!pg_IntFromObjIndex(size, 0, &width)) ||
             (!pg_IntFromObjIndex(size, 1, &height))) {
-            PyErr_SetString(PyExc_ValueError,
+            PyErr_SetString(PyExc_TypeError,
                             "size needs to be (number width, number height)");
             return -1;
         }
     }
     else {
-        PyErr_SetString(PyExc_ValueError,
+        PyErr_SetString(PyExc_TypeError,
                         "size needs to be (number width, number height)");
         return -1;
     }
@@ -515,17 +515,20 @@ surface_init(pgSurfaceObject *self, PyObject *args, PyObject *kwds)
     if (depth && masks) { /* all info supplied, most errorchecking
                            * needed */
         if (pgSurface_Check(depth)) {
-            PyErr_SetString(PyExc_ValueError,
+            PyErr_SetString(PyExc_TypeError,
                             "cannot pass surface for depth and color masks");
             return -1;
         }
         if (!pg_IntFromObj(depth, &bpp)) {
-            PyErr_SetString(PyExc_ValueError,
-                            "invalid bits per pixel depth argument");
+            /* a number that doesn't fit in an int is a bad value, anything
+             * else is the wrong type */
+            PyErr_SetString(
+                PyNumber_Check(depth) ? PyExc_ValueError : PyExc_TypeError,
+                "invalid bits per pixel depth argument");
             return -1;
         }
         if (!PySequence_Check(masks) || PySequence_Length(masks) != 4) {
-            PyErr_SetString(PyExc_ValueError,
+            PyErr_SetString(PyExc_TypeError,
                             "masks argument must be sequence of four numbers");
             return -1;
         }
@@ -678,17 +681,20 @@ surface_init(pgSurfaceObject *self, PyObject *args, PyObject *kwds)
     if (depth && masks) { /* all info supplied, most errorchecking
                            * needed */
         if (pgSurface_Check(depth)) {
-            PyErr_SetString(PyExc_ValueError,
+            PyErr_SetString(PyExc_TypeError,
                             "cannot pass surface for depth and color masks");
             return -1;
         }
         if (!pg_IntFromObj(depth, &bpp)) {
-            PyErr_SetString(PyExc_ValueError,
-                            "invalid bits per pixel depth argument");
+            /* a number that doesn't fit in an int is a bad value, anything
+             * else is the wrong type */
+            PyErr_SetString(
+                PyNumber_Check(depth) ? PyExc_ValueError : PyExc_TypeError,
+                "invalid bits per pixel depth argument");
             return -1;
         }
         if (!PySequence_Check(masks) || PySequence_Length(masks) != 4) {
-            PyErr_SetString(PyExc_ValueError,
+            PyErr_SetString(PyExc_TypeError,
                             "masks argument must be sequence of four numbers");
             return -1;
         }

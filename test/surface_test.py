@@ -192,6 +192,29 @@ class SurfaceTypeTest(unittest.TestCase):
         masks = (0x6F0000, 0xFF00, 0xFF, 0)
         self.assertRaises(ValueError, make_surf, 32, 0, masks)
 
+    def test_init__type_errors(self):
+        """Ensures Surface() raises TypeError for arguments of the wrong type."""
+        # size is not a sequence of two numbers
+        self.assertRaises(TypeError, pygame.Surface, 10)
+        self.assertRaises(TypeError, pygame.Surface, (10, 10, 10))
+        self.assertRaises(TypeError, pygame.Surface, ("10", "10"))
+
+        masks = (0xFF0000, 0xFF00, 0xFF, 0)
+
+        # depth is not a number when masks are given
+        self.assertRaises(TypeError, pygame.Surface, (10, 10), 0, "32", masks)
+        self.assertRaises(
+            TypeError, pygame.Surface, (10, 10), 0, pygame.Surface((1, 1)), masks
+        )
+        # a number that is too big is a bad value, not a bad type
+        self.assertRaises(ValueError, pygame.Surface, (10, 10), 0, 1 << 100, masks)
+
+        # masks is not a sequence of four numbers
+        self.assertRaises(TypeError, pygame.Surface, (10, 10), 0, 32, 5)
+        self.assertRaises(TypeError, pygame.Surface, (10, 10), 0, 32, masks[:3])
+        # a sequence of four items with an invalid item is a bad value
+        self.assertRaises(ValueError, pygame.Surface, (10, 10), 0, 32, (None, 0, 0, 0))
+
     def test_get_bounding_rect(self):
         surf = pygame.Surface((70, 70), SRCALPHA, 32)
         surf.fill((0, 0, 0, 0))
