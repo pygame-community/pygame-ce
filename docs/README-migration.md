@@ -27,3 +27,16 @@ build backend has been the only supported build system for some time.
 
 ### print_debug_info
 Removed the `filename` argument and added `get_debug_info` to get the raw string.
+
+## `Rect`
+
+### `__contains__` (`value in rect`)
+Removed the undocumented `__contains__` functionality to check if one rect is completely inside another rect. Use the `contains()` method instead. (The original behavior of checking if the value is a coordinate or dimension is preserved.)
+
+## `transform`
+
+### Legacy smoothscale backends
+The legacy `"MMX"` and `"SSE"` backends for `transform.smoothscale` have
+been removed. `"GENERIC"`, `"SSE2"`, and `"NEON"` remain. No code changes
+will be needed unless `transform.set_smoothscale_backend` is called with
+one of the removed backends.
