@@ -727,7 +727,7 @@ class PixelArrayTypeTest(unittest.TestCase, TestMixin):
                 ar[0, _CustomIndex(ar.shape[1])]
 
             # Invalid tuple indices must behave like invalid singular indices.
-            for invalid_index in (None, object()):
+            for invalid_index in ("", object()):
                 with self.assertRaises(TypeError):
                     ar[invalid_index, 0]
                 with self.assertRaises(TypeError):
@@ -915,7 +915,7 @@ class PixelArrayTypeTest(unittest.TestCase, TestMixin):
             pixels_before = [
                 ar[x, y] for x in range(ar.shape[0]) for y in range(ar.shape[1])
             ]
-            for invalid_index in (None, object()):
+            for invalid_index in ("", object()):
                 with self.assertRaises(TypeError):
                     ar[invalid_index, 0] = (255, 0, 0)
                 with self.assertRaises(TypeError):
