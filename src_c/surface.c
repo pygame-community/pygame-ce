@@ -520,8 +520,11 @@ surface_init(pgSurfaceObject *self, PyObject *args, PyObject *kwds)
             return -1;
         }
         if (!pg_IntFromObj(depth, &bpp)) {
-            PyErr_SetString(PyExc_TypeError,
-                            "invalid bits per pixel depth argument");
+            /* a number that doesn't fit in an int is a bad value, anything
+             * else is the wrong type */
+            PyErr_SetString(
+                PyNumber_Check(depth) ? PyExc_ValueError : PyExc_TypeError,
+                "invalid bits per pixel depth argument");
             return -1;
         }
         if (!PySequence_Check(masks) || PySequence_Length(masks) != 4) {
@@ -683,8 +686,11 @@ surface_init(pgSurfaceObject *self, PyObject *args, PyObject *kwds)
             return -1;
         }
         if (!pg_IntFromObj(depth, &bpp)) {
-            PyErr_SetString(PyExc_TypeError,
-                            "invalid bits per pixel depth argument");
+            /* a number that doesn't fit in an int is a bad value, anything
+             * else is the wrong type */
+            PyErr_SetString(
+                PyNumber_Check(depth) ? PyExc_ValueError : PyExc_TypeError,
+                "invalid bits per pixel depth argument");
             return -1;
         }
         if (!PySequence_Check(masks) || PySequence_Length(masks) != 4) {

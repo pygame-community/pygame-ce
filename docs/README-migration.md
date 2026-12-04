@@ -37,7 +37,12 @@ Removed the undocumented `__contains__` functionality to check if one rect is co
 
 ### Constructor errors
 The `Surface()` constructor now raises `TypeError` instead of `ValueError` when an
-argument has the wrong type: a `size` that is not a sequence of two numbers, a
-`depth` that is not a number (or is a `Surface`) when `masks` is given, or `masks`
-that is not a sequence of four numbers. Invalid values of the right type, such as
-an unsupported bit depth, still raise `ValueError`.
+argument has the wrong type or shape:
+
+- `size` is not a sequence of two numbers;
+- `depth` is not a number (or is a `Surface`) when `masks` is given;
+- `masks` is not a sequence of length four.
+
+Other errors are unchanged. For example, an unsupported bit depth, a `depth` too
+large to fit in an integer, or a `masks` sequence of length four with invalid items
+still raise `ValueError`, and negative sizes still raise `pygame.error`.

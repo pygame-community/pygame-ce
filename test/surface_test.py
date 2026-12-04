@@ -206,10 +206,14 @@ class SurfaceTypeTest(unittest.TestCase):
         self.assertRaises(
             TypeError, pygame.Surface, (10, 10), 0, pygame.Surface((1, 1)), masks
         )
+        # a number that is too big is a bad value, not a bad type
+        self.assertRaises(ValueError, pygame.Surface, (10, 10), 0, 1 << 100, masks)
 
         # masks is not a sequence of four numbers
         self.assertRaises(TypeError, pygame.Surface, (10, 10), 0, 32, 5)
         self.assertRaises(TypeError, pygame.Surface, (10, 10), 0, 32, masks[:3])
+        # a sequence of four items with an invalid item is a bad value
+        self.assertRaises(ValueError, pygame.Surface, (10, 10), 0, 32, (None, 0, 0, 0))
 
     def test_get_bounding_rect(self):
         surf = pygame.Surface((70, 70), SRCALPHA, 32)
