@@ -291,27 +291,50 @@ static void
 endsound_callback(int channel)
 {
     if (channeldata) {
+        PyObject *old_sound;
+        PyObject *queued;
+
         if (channeldata[channel].endevent && SDL_WasInit(SDL_INIT_VIDEO)) {
             _pg_push_mixer_event(channeldata[channel].endevent, channel);
         }
 
-        if (channeldata[channel].queue) {
+        /* Claim the slot pointers before any Python work. Dropping the last
+         * reference to a Sound here calls sound_dealloc -> Mix_FreeChunk,
+         * which SDL_mixer re-enters this callback from if the chunk is still
+         * attached to a channel. If we left the slots pointing at live
+         * Sound objects during the decref, the re-entrant call would see
+         * stale state and double-free the queued Sound. */
+        {
             PyGILState_STATE gstate = PyGILState_Ensure();
-            int channelnum;
-            Mix_Chunk *sound = pgSound_AsChunk(channeldata[channel].queue);
-            Py_XSETREF(channeldata[channel].sound, channeldata[channel].queue);
+            queued = channeldata[channel].queue;
+            old_sound = channeldata[channel].sound;
             channeldata[channel].queue = NULL;
+            /* Promote the queued Sound to the current slot. The reference
+             * moves straight from queue to sound with no refcount change. */
+            channeldata[channel].sound = queued;
             PyGILState_Release(gstate);
+        }
+
+        if (queued) {
+            int channelnum;
+            Mix_Chunk *sound = pgSound_AsChunk(queued);
             channelnum = Mix_PlayChannelTimed(channel, sound, 0, -1);
             if (channelnum != -1) {
                 Mix_GroupChannel(channelnum, (int)(intptr_t)sound);
             }
         }
         else {
-            PyGILState_STATE gstate = PyGILState_Ensure();
-            Py_CLEAR(channeldata[channel].sound);
-            PyGILState_Release(gstate);
             Mix_GroupChannel(channel, -1);
+        }
+
+        /* Now release the previous sound. Any re-entrant callback triggered
+         * by Mix_FreeChunk during sound_dealloc sees queue=NULL and either
+         * sound=queued (promoted above) or sound=NULL, and its decref path
+         * no longer races the slot pointers we have already settled. */
+        if (old_sound) {
+            PyGILState_STATE gstate = PyGILState_Ensure();
+            Py_DECREF(old_sound);
+            PyGILState_Release(gstate);
         }
     }
 }

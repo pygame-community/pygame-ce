@@ -965,6 +965,41 @@ class ChannelTypeTest(unittest.TestCase):
         self.assertRaises(ValueError, lambda: ch.set_source_location(0, 256.0))
         self.assertRaises(TypeError, lambda: ch.set_source_location("", 6.25))
 
+    def test_play_replaces_queued_sound_safely(self):
+        """Calling play() on a channel whose currently playing Sound is only
+        referenced by that channel must not free a Sound that is queued behind
+        it. Regression test for a reentrancy bug in the channel-finished
+        callback: freeing the old chunk during the callback fired the callback
+        again with the queue slot still populated, double-decref'ing the queued
+        Sound."""
+        try:
+            import numpy
+        except ImportError:
+            self.skipTest("requires numpy")
+
+        freq, _, channels = mixer.get_init()
+        shape = (freq, channels) if channels > 1 else (freq,)
+
+        def make_sound():
+            return mixer.Sound(buffer=numpy.full(shape, 500, numpy.int16).tobytes())
+
+        ch = mixer.Channel(0)
+        queued = make_sound()
+        replacement = make_sound()
+
+        # The playing Sound is only held by the channel. When play() replaces
+        # it, releasing its last reference inside the finished callback must
+        # not disturb the queued Sound.
+        ch.play(make_sound())
+        ch.queue(queued)
+        ch.play(replacement)
+
+        # Before the fix, `queued` had been freed and its refcount was
+        # whatever bytes overlaid its memory.
+        self.assertEqual(sys.getrefcount(queued), 2)
+        self.assertEqual(queued.get_length(), 1.0)
+        ch.stop()
+
     def test_id_getter(self):
         ch1 = mixer.Channel(1)
         ch2 = mixer.Channel(2)
