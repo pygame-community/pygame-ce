@@ -965,6 +965,7 @@ class ChannelTypeTest(unittest.TestCase):
         self.assertRaises(ValueError, lambda: ch.set_source_location(0, 256.0))
         self.assertRaises(TypeError, lambda: ch.set_source_location("", 6.25))
 
+    @unittest.skipIf(IS_PYPY, "sys.getrefcount is CPython-only")
     def test_play_replaces_queued_sound_safely(self):
         """Calling play() on a channel whose currently playing Sound is only
         referenced by that channel must not free a Sound that is queued behind
@@ -992,11 +993,19 @@ class ChannelTypeTest(unittest.TestCase):
         # not disturb the queued Sound.
         ch.play(make_sound())
         ch.queue(queued)
+        before = sys.getrefcount(queued)
         ch.play(replacement)
 
-        # Before the fix, `queued` had been freed and its refcount was
-        # whatever bytes overlaid its memory.
-        self.assertEqual(sys.getrefcount(queued), 2)
+        # play() drops the channel's reference to `queued` (the queue slot
+        # is promoted into the sound slot inside the finished callback,
+        # then that slot is replaced by `replacement`), and nothing else.
+        # Before the fix the finished callback re-entered itself through
+        # Mix_FreeChunk and decremented `queued` through both slots,
+        # freeing it while user code still held it. Compare against a
+        # captured baseline rather than a hard-coded count because
+        # CPython 3.14 can borrow references for locals, which shifts the
+        # absolute number sys.getrefcount reports.
+        self.assertEqual(sys.getrefcount(queued), before - 1)
         self.assertEqual(queued.get_length(), 1.0)
         ch.stop()
 
