@@ -417,5 +417,5 @@ class Color(Collection[int]):
         Returns a new Color object with the same color values and length as the original.
 
         .. note:: For subclasses of color, copying will not preserve arbitrary additional data, just the core color data (rgba and length).
-        .. versionadded:: 3.0.0
+        .. versionadded:: 2.5.9
         """
