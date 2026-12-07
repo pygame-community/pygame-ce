@@ -181,8 +181,10 @@ Sprites are not thread safe. So lock them yourself if using threads.
 
    ::
 
-       normally 1, if set to 0 it will not be repainted
-       (you must set it dirty too to be erased from screen)
+       Normally 1. Set to 0 to hide the sprite or to 1 to make it visible.
+       Assigning visible marks the sprite dirty (dirty = 1), even if the
+       visibility value has not changed. It does not reset dirty = 2.
+       To avoid unnecessary redraws, assign visible only when it changes.
 
    layer = 0
 
