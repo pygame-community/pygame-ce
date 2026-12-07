@@ -765,7 +765,7 @@ _pxarray_repr(pgPixelArrayObject *array)
         }
 
     success:
-        PyObject* result = PyUnicodeWriter_Finish(writer); 
+        PyObject *result = PyUnicodeWriter_Finish(writer); 
         if (!result)    
             return NULL; 
         return result; 
