@@ -610,24 +610,6 @@ _pxarray_getbuffer(pgPixelArrayObject *self, Py_buffer *view_p, int flags)
     return 0;
 }
 
-/**** Methods ****/
-
-/**
- * Internal helper function to append an item to a list.
- * Return 0 on failure, 1 on success. Decrements reference count of item.
- */
-static int _append_and_free_helper(PyObject *list, PyObject *item) {
-    if (item == NULL) {
-        return 0;
-    }
-    if (PyList_Append(list, item) == -1) {
-        Py_DECREF(item);
-        return 0;
-    }
-    Py_DECREF(item);
-    return 1;
-}
-
 /**
  * repr(PixelArray)
  */
