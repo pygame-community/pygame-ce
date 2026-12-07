@@ -616,9 +616,7 @@ _pxarray_getbuffer(pgPixelArrayObject *self, Py_buffer *view_p, int flags)
  * Internal helper function to append an item to a list.
  * Return 0 on failure, 1 on success. Decrements reference count of item.
  */
-static int
-_append_and_free_helper(PyObject *list, PyObject *item)
-{
+static int _append_and_free_helper(PyObject *list, PyObject *item) {
     if (item == NULL) {
         return 0;
     }
@@ -630,13 +628,13 @@ _append_and_free_helper(PyObject *list, PyObject *item)
     return 1;
 }
 
-/**
- * repr(PixelArray)
- */
+
+
+
 static PyObject *
-_pxarray_repr(pgPixelArrayObject *array)
+_old_pxarray_repr(pgPixelArrayObject *array, PyObject *Py_UNUSED(ignore))
 {
-    /* Use python's str.join with list to avoid quadratic concatentation. */
+  
     PyObject *str_list;
     SDL_Surface *surf;
     int bpp;
@@ -758,7 +756,7 @@ _pxarray_repr(pgPixelArrayObject *array)
                 pixelrow += stride1;
             }
             break;
-        default: /* case 4: */
+        default: 
             for (y = 0; y < dim1; ++y) {
                 if (!_append_and_free_helper(str_list,
                                              PyUnicode_FromString("\n  ["))) {
@@ -802,6 +800,169 @@ _pxarray_repr(pgPixelArrayObject *array)
 error:
     Py_DECREF(str_list);
     return NULL;
+}
+
+
+static PyObject* 
+_pxarray_repr(pgPixelArrayObject *array) 
+{
+
+    SDL_Surface *surf;
+    int bpp;
+    Uint8 *pixels = array->pixels;
+    int ndim = array->shape[1] ? 2 : 1;
+    Py_ssize_t dim0 = array->shape[0];
+    Py_ssize_t dim1 = array->shape[1] ? array->shape[1] : 1;
+    Py_ssize_t stride0 = array->strides[0];
+    Py_ssize_t stride1 = array->strides[1];
+    Uint32 pixel;
+    Py_ssize_t x;
+    Py_ssize_t y;
+    Uint8 *pixelrow;
+    Uint8 *pixel_p;
+
+    PyUnicodeWriter *writer = PyUnicodeWriter_Create(0); 
+    if (!writer) 
+        return NULL; 
+
+    if (array->surface == NULL) {
+        /* ... to signify that a PixelArray is closed */
+        if (PyUnicodeWriter_WriteASCII(writer, "<PixelArray(...)>", -1) < 0) {
+            goto error; 
+        } 
+        goto success; 
+    }
+
+    surf = pgSurface_AsSurface(array->surface);
+    bpp = PG_SURF_BytesPerPixel(surf);
+
+    if (PyUnicodeWriter_WriteASCII(writer, "<PixelArray(", 12) < 0) {
+        goto error; 
+    } 
+
+    if (PyUnicodeWriter_Format(writer, "\n%R", array->surface) < 0) {
+        goto error;
+    }
+
+    if (ndim == 2) {
+        if (PyUnicodeWriter_WriteChar(writer, '[') < 0) {
+            goto error; 
+        }
+    }
+
+    /* When dim[0] is 0, we display rows as empty lists */
+    if (dim0 == 0) {
+        for (y = 0; y < dim1; ++y) {
+            if (PyUnicodeWriter_WriteASCII(writer, (ndim == 2 && y != dim1 - 1) ? "\n    []," : "\n    []", -1) < 0) {
+                goto error; 
+            }
+        }
+        goto close; 
+    }
+
+    pixelrow = pixels;
+    
+    switch(bpp) {
+        /* planning in refactoring the row writing logic */
+        case 1:
+            for (y = 0; y < dim1; ++y) {
+                if (PyUnicodeWriter_WriteASCII(writer, "\n    [", 6) < 0) {
+                    goto error; 
+                }
+                pixel_p = pixelrow;
+                for (x = 0; x < dim0 - 1; ++x) {
+                    if (PyUnicodeWriter_Format(writer, "%ld, ", (long)*pixel_p) < 0) {
+                        goto error; 
+                    } 
+                    pixel_p += stride0;    
+                }
+                if (PyUnicodeWriter_Format(writer, (ndim == 2 && y != dim1 - 1) ? "%ld]," : "%ld]", (long)*pixel_p) < 0) {
+                    goto error; 
+                }  
+                pixelrow += stride1;
+            }
+            break; 
+        case 2:
+            for (y = 0; y < dim1; ++y) {
+                if (PyUnicodeWriter_WriteASCII(writer, "\n    [", 6) < 0) {
+                    goto error; 
+                }
+                pixel_p = pixelrow;
+                for (x = 0; x < dim0 - 1; ++x) {
+                    if (PyUnicodeWriter_Format(writer, "%ld, ", (long)*(Uint16*)pixel_p) < 0) {
+                        goto error; 
+                    } 
+                    pixel_p += stride0;    
+                }
+                if (PyUnicodeWriter_Format(writer, (ndim == 2 && y != dim1 - 1) ? "%ld]," : "%ld]", (long)*(Uint16*)pixel_p) < 0) {
+                    goto error; 
+                }  
+                pixelrow += stride1;
+            }
+            break; 
+        case 3:
+            for (y = 0; y < dim1; ++y) {
+                if (PyUnicodeWriter_WriteASCII(writer, "\n    [", 6) < 0) {
+                    goto error; 
+                }
+                pixel_p = pixelrow;
+                for (x = 0; x < dim0 - 1; ++x) {
+#if SDL_BYTEORDER == SDL_LIL_ENDIAN
+                    pixel = (pixel_p[0]) + (pixel_p[1] << 8) + (pixel_p[2] << 16);
+#else
+                    pixel = (pixel_p[2]) + (pixel_p[1] << 8) + (pixel_p[0] << 16);
+#endif
+                    if (PyUnicodeWriter_Format(writer, "%ld, ", (long)pixel) < 0) {
+                        goto error; 
+                    } 
+                    
+                    pixel_p += stride0;    
+                }
+#if SDL_BYTEORDER == SDL_LIL_ENDIAN
+                pixel = (pixel_p[0]) + (pixel_p[1] << 8) + (pixel_p[2] << 16);
+#else
+                pixel = (pixel_p[2]) + (pixel_p[1] << 8) + (pixel_p[0] << 16);
+#endif
+                if (PyUnicodeWriter_Format(writer, (ndim == 2 && y != dim1 - 1) ? "%ld]," : "%ld]", (long)pixel) < 0) {
+                    goto error; 
+                }  
+                pixelrow += stride1;
+            }   
+            break;  
+        default: 
+            for (y = 0; y < dim1; ++y) {
+                if (PyUnicodeWriter_WriteASCII(writer, "\n    [", 6) < 0) {
+                    goto error; 
+                }
+                pixel_p = pixelrow;
+                for (x = 0; x < dim0 - 1; ++x) {
+                    if (PyUnicodeWriter_Format(writer, "%ld, ", (long)*(Uint32*)pixel_p) < 0) {
+                        goto error; 
+                    } 
+                    pixel_p += stride0;    
+                }
+                if (PyUnicodeWriter_Format(writer, (ndim == 2 && y != dim1 - 1) ? "%ld]," : "%ld]", (long)*(Uint32*)pixel_p) < 0) {
+                    goto error; 
+                }  
+                pixelrow += stride1;
+            }
+            break; 
+    }
+
+    close:
+        if (PyUnicodeWriter_WriteASCII(writer, ndim == 2 ? "\n])>" : "\n)>", -1) < 0) {
+            goto error; 
+        }
+
+    success:
+        PyObject* result = PyUnicodeWriter_Finish(writer); 
+        if (!result)    
+            return NULL; 
+        return result; 
+
+    error:
+        PyUnicodeWriter_Discard(writer); 
+        return NULL; 
 }
 
 static PyObject *
