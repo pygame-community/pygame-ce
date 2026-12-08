@@ -650,7 +650,7 @@ _pxarray_repr(pgPixelArrayObject *array)
         goto error; 
     } 
 
-    if (PyUnicodeWriter_Format(writer, "\n%R", array->surface) < 0) {
+    if (PyUnicodeWriter_Format(writer, "\n%R,  ", array->surface) < 0) {
         goto error;
     }
 
@@ -738,25 +738,26 @@ _pxarray_repr(pgPixelArrayObject *array)
                 }  
                 pixelrow += stride1;
             }   
-            break;  
-        default: 
+        break;  
+                default:
             for (y = 0; y < dim1; ++y) {
                 if (PyUnicodeWriter_WriteASCII(writer, "\n    [", 6) < 0) {
-                    goto error; 
+                    goto error;
                 }
                 pixel_p = pixelrow;
                 for (x = 0; x < dim0 - 1; ++x) {
-                    if (PyUnicodeWriter_Format(writer, "%ld, ", (long)*(Uint32*)pixel_p) < 0) {
-                        goto error; 
-                    } 
-                    pixel_p += stride0;    
+                    /* garantied windows compat */
+                    if (PyUnicodeWriter_Format(writer, "%lu, ", (unsigned long)*(Uint32*)pixel_p) < 0) {
+                        goto error;
+                    }
+                    pixel_p += stride0;
                 }
-                if (PyUnicodeWriter_Format(writer, (ndim == 2 && y != dim1 - 1) ? "%ld]," : "%ld]", (long)*(Uint32*)pixel_p) < 0) {
-                    goto error; 
-                }  
+                if (PyUnicodeWriter_Format(writer, (ndim == 2 && y != dim1 - 1) ? "%lu]," : "%lu]", (unsigned long)*(Uint32*)pixel_p) < 0) {
+                    goto error;
+                }
                 pixelrow += stride1;
             }
-            break; 
+            break;
     }
 
     close:

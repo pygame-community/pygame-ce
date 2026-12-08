@@ -1296,13 +1296,80 @@ class PixelArrayTypeTest(unittest.TestCase, TestMixin):
         self.assertRaises(ValueError, ar.__setitem__, Ellipsis, ar[0:2, :])
 
     def test_repr(self):
-        # Python 3.x bug: the tp_repr slot function returned NULL instead
-        # of a Unicode string, triggering an exception.
-        sf = pygame.Surface((3, 1), pygame.SRCALPHA, 16)
+        # diversified tests adapted to the new repr behavior
+
+        # (1, 1) test
+        sf = pygame.Surface((1, 1), depth=32)
+        ar = pygame.PixelArray(sf)
+        ar[0, 0] = 42
+        self.assertEqual(repr(ar), f"<PixelArray(\n{sf!r},  [\n    [42]\n])>")
+        ar.close()
+
+        # (1, 5) test
+        sf = pygame.Surface((1, 5), depth=32)
+        ar = pygame.PixelArray(sf)
+        ar[...] = 10
+        self.assertEqual(
+            repr(ar),
+            f"<PixelArray(\n{sf!r},  [\n    [10],\n    [10],\n    [10],\n    [10],\n    [10]\n])>",
+        )
+        ar.close()
+
+        # (5, 1) test
+        sf = pygame.Surface((5, 1), depth=32)
+        ar = pygame.PixelArray(sf)
+        ar[...] = 20
+        self.assertEqual(repr(ar), f"<PixelArray(\n{sf!r},  [\n    [20, 20, 20, 20, 20]\n])>")
+        ar.close()
+
+        # (3, 3) test
+        sf = pygame.Surface((3, 3), depth=32)
+        ar = pygame.PixelArray(sf)
+        ar[...] = 30
+        self.assertEqual(
+            repr(ar),
+            f"<PixelArray(\n{sf!r},  [\n    [30, 30, 30],\n    [30, 30, 30],\n    [30, 30, 30]\n])>",
+        )
+        ar.close()
+
+        # (4, 2) test
+        sf = pygame.Surface((4, 2), depth=32)
+        ar = pygame.PixelArray(sf)
+        for x in range(4):
+            for y in range(2):
+                ar[x, y] = x + y * 10
+
+        self.assertEqual(
+            repr(ar),
+            f"<PixelArray(\n{sf!r},  [\n    [0, 1, 2, 3],\n    [10, 11, 12, 13]\n])>",
+        )
+        ar.close()
+
+        # depth test
+        for depth in (8, 16, 24, 32):
+            sf = pygame.Surface((2, 2), depth=depth)
+            ar = pygame.PixelArray(sf)
+            ar[...] = 67 # ;)
+            self.assertEqual(repr(ar), f"<PixelArray(\n{sf!r},  [\n    [67, 67],\n    [67, 67]\n])>")
+            ar.close()
+
+        # 1D test
+        sf = pygame.Surface((4, 3), depth=32)
         ar = pygame.PixelArray(sf)
         ar[...] = 42
-        pixel = sf.get_at_mapped((0, 0))
-        self.assertEqual(repr(ar), type(ar).__name__ + "([\n  [42, 42, 42]]\n)")
+
+        self.assertEqual(
+            repr(ar[0]),
+            f"<PixelArray(\n{sf!r},  \n    [42, 42, 42]\n)>"
+        )
+
+        # slice test
+        self.assertEqual(
+            repr(ar[1:3]),
+            f"<PixelArray(\n{sf!r},  [\n    [42, 42],\n    [42, 42],\n    [42, 42]\n])>",
+        )
+        ar.close()
+
 
     def test_zero_size_surface(self):
         """Should not be able to create PixelArray on a surface with a width or height of 0
