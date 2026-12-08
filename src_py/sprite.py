@@ -285,9 +285,11 @@ class DirtySprite(Sprite):
         left corner (0, 0) of self.image.
 
     visible = 1
-        Set to 0 to hide the sprite or to 1 to make it visible. Assigning
-        visible sets dirty to 1 even if the value has not changed, unless
-        dirty is already 2. Avoid redundant assignments to skip redraws.
+        Set to 0 to skip drawing the sprite or to 1 to draw it again. If
+        LayeredDirty has no background, hiding does not clear previously
+        drawn pixels; provide a background or clear the surface yourself.
+        Assigning visible sets dirty to 1 even if the value has not changed,
+        unless dirty is already 2. Avoid redundant assignments to skip redraws.
 
     _layer = 0
         0 is the default value but this can be set differently
