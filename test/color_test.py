@@ -70,7 +70,8 @@ class ColorTypeTest(unittest.TestCase):
     def test_init(self):
         c = pygame.Color(10, 20, 30, 200)
         self.assertEqual(c, (10, 20, 30, 200))
-        c.set_length(3)
+        with self.assertWarns(DeprecationWarning):
+            c.set_length(3)
         self.assertEqual(len(c), 3)
         c.__init__(100, 110, 120, 128)
         self.assertEqual(len(c), 4)
@@ -291,7 +292,8 @@ class ColorTypeTest(unittest.TestCase):
         self.assertEqual((1, 2, 3, 4), (r, g, b, a))
         self.assertEqual(c, (r, g, b, a))
 
-        c.set_length(3)
+        with self.assertWarns(DeprecationWarning):
+            c.set_length(3)
         r, g, b = c
         self.assertEqual((1, 2, 3), (r, g, b))
 
@@ -306,7 +308,8 @@ class ColorTypeTest(unittest.TestCase):
         c = pygame.Color(1, 2, 3, 4)
         self.assertEqual(len(c), 4)
 
-        c.set_length(3)
+        with self.assertWarns(DeprecationWarning):
+            c.set_length(3)
         self.assertEqual(len(c), 3)
 
         # it keeps the old alpha anyway...
@@ -315,14 +318,18 @@ class ColorTypeTest(unittest.TestCase):
         # however you can't get the alpha in this way:
         self.assertRaises(IndexError, lambda x: c[x], 4)
 
-        c.set_length(4)
+        with self.assertWarns(DeprecationWarning):
+            c.set_length(4)
         self.assertEqual(len(c), 4)
         self.assertEqual(len(c), 4)
 
-        self.assertRaises(ValueError, c.set_length, 5)
-        self.assertRaises(ValueError, c.set_length, -1)
-        self.assertRaises(ValueError, c.set_length, 0)
-        self.assertRaises(ValueError, c.set_length, pow(2, 33))
+        for length in (5, -1, 0, 2**33):
+            with (
+                self.subTest(length=length),
+                self.assertWarns(DeprecationWarning),
+                self.assertRaises(ValueError),
+            ):
+                c.set_length(length)
 
     def test_case_insensitivity_of_string_args(self):
         self.assertEqual(pygame.color.Color("red"), pygame.color.Color("Red"))
@@ -1213,7 +1220,8 @@ class ColorTypeTest(unittest.TestCase):
         c = pygame.Color(5, 7, 13, 23)
         flags = ai.PAI_CONTIGUOUS | ai.PAI_FORTRAN | ai.PAI_ALIGNED | ai.PAI_NOTSWAPPED
         for i in range(1, 5):
-            c.set_length(i)
+            with self.assertWarns(DeprecationWarning):
+                c.set_length(i)
             inter = ai.ArrayInterface(c)
             self.assertEqual(inter.two, 2)
             self.assertEqual(inter.nd, 1)
@@ -1297,7 +1305,8 @@ class ColorTypeTest(unittest.TestCase):
         imp = ColorImporter(c, buftools.PyBUF_ANY_CONTIGUOUS)
         self.assertEqual(imp.ndim, 1)
         for i in range(1, 5):
-            c.set_length(i)
+            with self.assertWarns(DeprecationWarning):
+                c.set_length(i)
             imp = ColorImporter(c, buftools.PyBUF_ND)
             self.assertEqual(imp.ndim, 1)
             self.assertEqual(imp.len, i)
@@ -1522,13 +1531,16 @@ class ColorTypeTest(unittest.TestCase):
         self.assertEqual(c.a, 255)
 
         c = pygame.color.Color(0, 0, 0, 120)
-        c.set_length(3)
+        with self.assertWarns(DeprecationWarning):
+            c.set_length(3)
         c.update(1, 2, 3)
         self.assertEqual(len(c), 3)
-        c.set_length(4)
+        with self.assertWarns(DeprecationWarning):
+            c.set_length(4)
         self.assertEqual(c[3], 120)
 
-        c.set_length(3)
+        with self.assertWarns(DeprecationWarning):
+            c.set_length(3)
         c.update(1, 2, 3, 4)
         self.assertEqual(len(c), 4)
 
