@@ -181,7 +181,9 @@ Sprites are not thread safe. So lock them yourself if using threads.
 
    ::
 
-       Normally 1. Set to 0 to hide the sprite or to 1 to make it visible.
+       Normally 1. Set to 0 to skip drawing the sprite or to 1 to draw it again.
+       If LayeredDirty has no background, hiding does not clear previously
+       drawn pixels; provide a background or clear the surface yourself.
        Assigning visible marks the sprite dirty (dirty = 1), even if the
        visibility value has not changed. It does not reset dirty = 2.
        To avoid unnecessary redraws, assign visible only when it changes.
