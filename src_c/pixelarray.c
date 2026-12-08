@@ -738,8 +738,8 @@ _pxarray_repr(pgPixelArrayObject *array)
                 }  
                 pixelrow += stride1;
             }   
-        break;  
-                default:
+            break;  
+        default:
             for (y = 0; y < dim1; ++y) {
                 if (PyUnicodeWriter_WriteASCII(writer, "\n    [", 6) < 0) {
                     goto error;
