@@ -631,6 +631,35 @@ _append_and_free_helper(PyObject *list, PyObject *item)
 }
 
 /**
+ * Small helper functions to factorize pixel casting/processing logic per depths. 
+*/
+
+
+static Uint32 
+_uint8_pixels(Uint8* pixels) {
+    return *pixels; 
+}
+
+static Uint32 
+_uint16_cast_pixels(Uint8* pixels) {
+    return *(Uint16*)pixels;  
+}
+
+static Uint32 
+_bpp3_compute_pixels(Uint8* pixels) {
+#if SDL_BYTEORDER == SDL_LIL_ENDIAN
+    return (Uint32)((pixels[0]) + (pixels[1] << 8) + (pixels[2] << 16));
+#else
+    return (Uint32)((pixels[2]) + (pixels[1] << 8) + (pixels[0] << 16));
+#endif
+}
+
+static Uint32 
+_uint32_cast_pixels(Uint8* pixels) {
+    return *(Uint32*)pixels; 
+}  
+
+/**
  * repr(PixelArray)
  */
 static PyObject *
@@ -646,11 +675,11 @@ _pxarray_repr(pgPixelArrayObject *array)
     Py_ssize_t dim1 = array->shape[1] ? array->shape[1] : 1;
     Py_ssize_t stride0 = array->strides[0];
     Py_ssize_t stride1 = array->strides[1];
-    Uint32 pixel;
     Py_ssize_t x;
     Py_ssize_t y;
     Uint8 *pixelrow;
     Uint8 *pixel_p;
+    Uint32 (*px_func)(Uint8*);  
 
     if (array->surface == NULL) {
         return RAISE(PyExc_ValueError, "Operation on closed PixelArray.");
@@ -664,8 +693,7 @@ _pxarray_repr(pgPixelArrayObject *array)
         return NULL;
     }
 
-    if (!_append_and_free_helper(str_list,
-                                 PyUnicode_FromString("PixelArray("))) {
+    if (!_append_and_free_helper(str_list, PyUnicode_FromString("PixelArray("))) {
         goto error;
     }
 
@@ -676,112 +704,38 @@ _pxarray_repr(pgPixelArrayObject *array)
     }
 
     pixelrow = pixels;
-    switch (bpp) {
+
+    switch(bpp) {
         case 1:
-            for (y = 0; y < dim1; ++y) {
-                if (!_append_and_free_helper(str_list,
-                                             PyUnicode_FromString("\n  ["))) {
-                    goto error;
-                }
-                pixel_p = pixelrow;
-                for (x = 0; x < dim0 - 1; ++x) {
-                    if (!_append_and_free_helper(
-                            str_list,
-                            PyUnicode_FromFormat("%ld, ", (long)*pixel_p))) {
-                        goto error;
-                    }
-                    pixel_p += stride0;
-                }
-                if (!_append_and_free_helper(
-                        str_list,
-                        PyUnicode_FromFormat("%ld]", (long)*pixel_p))) {
-                    goto error;
-                }
-                pixelrow += stride1;
-            }
-            break;
+            px_func = _uint8_pixels; 
+            break; 
         case 2:
-            for (y = 0; y < dim1; ++y) {
-                if (!_append_and_free_helper(str_list,
-                                             PyUnicode_FromString("\n  ["))) {
-                    goto error;
-                }
-                pixel_p = pixelrow;
-                for (x = 0; x < dim0 - 1; ++x) {
-                    if (!_append_and_free_helper(
-                            str_list,
-                            PyUnicode_FromFormat("%ld, ",
-                                                 (long)*(Uint16 *)pixel_p))) {
-                        goto error;
-                    }
-                    pixel_p += stride0;
-                }
-                if (!_append_and_free_helper(
-                        str_list, PyUnicode_FromFormat(
-                                      "%ld]", (long)*(Uint16 *)pixel_p))) {
-                    goto error;
-                }
-                pixelrow += stride1;
-            }
+            px_func = _uint16_cast_pixels;
             break;
         case 3:
-            for (y = 0; y < dim1; ++y) {
-                if (!_append_and_free_helper(str_list,
-                                             PyUnicode_FromString("\n  ["))) {
-                    goto error;
-                }
-                pixel_p = pixelrow;
-                for (x = 0; x < dim0 - 1; ++x) {
-#if SDL_BYTEORDER == SDL_LIL_ENDIAN
-                    pixel =
-                        (pixel_p[0]) + (pixel_p[1] << 8) + (pixel_p[2] << 16);
-#else
-                    pixel =
-                        (pixel_p[2]) + (pixel_p[1] << 8) + (pixel_p[0] << 16);
-#endif
-                    if (!_append_and_free_helper(
-                            str_list,
-                            PyUnicode_FromFormat("%ld, ", (long)pixel))) {
-                        goto error;
-                    }
-                    pixel_p += stride0;
-                }
-#if SDL_BYTEORDER == SDL_LIL_ENDIAN
-                pixel = (pixel_p[0]) + (pixel_p[1] << 8) + (pixel_p[2] << 16);
-#else
-                pixel = (pixel_p[2]) + (pixel_p[1] << 8) + (pixel_p[0] << 16);
-#endif
-                if (!_append_and_free_helper(
-                        str_list, PyUnicode_FromFormat("%ld]", (long)pixel))) {
-                    goto error;
-                }
-                pixelrow += stride1;
+            px_func = _bpp3_compute_pixels;
+            break; 
+        default:
+            px_func = _uint32_cast_pixels;
+            break; 
+    }
+
+    for (y = 0; y < dim1; ++y) {
+        if (!_append_and_free_helper(str_list, PyUnicode_FromString("\n  ["))) {
+            goto error;
+        }
+        pixel_p = pixelrow;
+        for (x = 0; x < dim0 - 1; ++x) {
+            if (!_append_and_free_helper(str_list, PyUnicode_FromFormat("%ld, ", (long)px_func(pixel_p)))) {
+                goto error;
             }
-            break;
-        default: /* case 4: */
-            for (y = 0; y < dim1; ++y) {
-                if (!_append_and_free_helper(str_list,
-                                             PyUnicode_FromString("\n  ["))) {
-                    goto error;
-                }
-                pixel_p = pixelrow;
-                for (x = 0; x < dim0 - 1; ++x) {
-                    if (!_append_and_free_helper(
-                            str_list,
-                            PyUnicode_FromFormat("%ld, ",
-                                                 (long)*(Uint32 *)pixel_p))) {
-                        goto error;
-                    }
-                    pixel_p += stride0;
-                }
-                if (!_append_and_free_helper(
-                        str_list, PyUnicode_FromFormat(
-                                      "%ld]", (long)*(Uint32 *)pixel_p))) {
-                    goto error;
-                }
-                pixelrow += stride1;
-            }
-            break;
+            pixel_p += stride0;
+        }
+        
+        if (!_append_and_free_helper(str_list, PyUnicode_FromFormat("%ld]", (long)px_func(pixel_p)))) {
+            goto error;
+        }
+        pixelrow += stride1;
     }
 
     if (!_append_and_free_helper(
