@@ -20,7 +20,6 @@ pygame\.__briefcase.*
 # don't look for stubs for these private modules either
 pygame\.ftfont
 pygame\.imageext
-pygame\.macosx
 pygame\.newbuffer
 pygame\.pkgdata
 pygame\.pypm
