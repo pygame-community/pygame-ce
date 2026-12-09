@@ -414,7 +414,6 @@ def packager_imports():
     import atexit
     import numpy
     import OpenGL.GL
-    import pygame.macosx
     import pygame.colordict
 
     # lazy imports

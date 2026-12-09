@@ -201,33 +201,6 @@ pg_display_quit(PyObject *self, PyObject *_null)
     Py_RETURN_NONE;
 }
 
-static int
-_pg_mac_display_init(void)
-{
-#if defined(__APPLE__) && defined(darwin)
-    PyObject *module, *rval;
-    int status;
-
-    module = PyImport_ImportModule("pygame.macosx");
-    if (!module) {
-        return 0;
-    }
-
-    rval = PyObject_CallMethod(module, "Video_AutoInit", "");
-    Py_DECREF(module);
-    if (!rval) {
-        return 0;
-    }
-
-    status = PyObject_IsTrue(rval);
-    Py_DECREF(rval);
-    if (status != 1) {
-        return 0;
-    }
-#endif /* Mac */
-    return 1;
-}
-
 static PyObject *
 pg_display_init(PyObject *self, PyObject *_null)
 {
@@ -245,10 +218,6 @@ pg_display_init(PyObject *self, PyObject *_null)
 #endif
     }
     if (!SDL_WasInit(SDL_INIT_VIDEO)) {
-        if (!_pg_mac_display_init()) {
-            return NULL;
-        }
-
         if (!PG_InitSubSystem(SDL_INIT_VIDEO)) {
             return RAISE(pgExc_SDLError, SDL_GetError());
         }
