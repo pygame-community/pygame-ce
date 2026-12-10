@@ -1319,7 +1319,9 @@ class PixelArrayTypeTest(unittest.TestCase, TestMixin):
         sf = pygame.Surface((5, 1), depth=32)
         ar = pygame.PixelArray(sf)
         ar[...] = 20
-        self.assertEqual(repr(ar), "<PixelArray(shape=(5, 1), [\n    [20, 20, 20, 20, 20]\n])>")
+        self.assertEqual(
+            repr(ar), "<PixelArray(shape=(5, 1), [\n    [20, 20, 20, 20, 20]\n])>"
+        )
         ar.close()
 
         # (3, 3) test
@@ -1349,8 +1351,11 @@ class PixelArrayTypeTest(unittest.TestCase, TestMixin):
         for depth in (8, 16, 24, 32):
             sf = pygame.Surface((2, 2), depth=depth)
             ar = pygame.PixelArray(sf)
-            ar[...] = 67 # ;)
-            self.assertEqual(repr(ar), "<PixelArray(shape=(2, 2), [\n    [67, 67],\n    [67, 67]\n])>")
+            ar[...] = 67  # ;)
+            self.assertEqual(
+                repr(ar),
+                "<PixelArray(shape=(2, 2), [\n    [67, 67],\n    [67, 67]\n])>",
+            )
             ar.close()
 
         # 1D test
@@ -1358,10 +1363,7 @@ class PixelArrayTypeTest(unittest.TestCase, TestMixin):
         ar = pygame.PixelArray(sf)
         ar[...] = 42
 
-        self.assertEqual(
-            repr(ar[0]),
-            "<PixelArray(shape=(3,), [42, 42, 42])>"
-        )
+        self.assertEqual(repr(ar[0]), "<PixelArray(shape=(3,), [42, 42, 42])>")
 
         # slice test
         self.assertEqual(
