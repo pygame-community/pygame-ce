@@ -631,22 +631,25 @@ _append_and_free_helper(PyObject *list, PyObject *item)
 }
 
 /**
- * Small helper functions to factorize pixel casting/processing logic per depths. 
-*/
+ * Small helper functions to factorize pixel casting/processing logic per
+ * depths.
+ */
 
-
-static Uint32 
-_uint8_pixels(Uint8* pixels) {
-    return *pixels; 
+static Uint32
+_uint8_pixels(Uint8 *pixels)
+{
+    return *pixels;
 }
 
-static Uint32 
-_uint16_cast_pixels(Uint8* pixels) {
-    return *(Uint16*)pixels;  
+static Uint32
+_uint16_cast_pixels(Uint8 *pixels)
+{
+    return *(Uint16 *)pixels;
 }
 
-static Uint32 
-_bpp3_compute_pixels(Uint8* pixels) {
+static Uint32
+_bpp3_compute_pixels(Uint8 *pixels)
+{
 #if SDL_BYTEORDER == SDL_LIL_ENDIAN
     return (Uint32)((pixels[0]) + (pixels[1] << 8) + (pixels[2] << 16));
 #else
@@ -654,10 +657,11 @@ _bpp3_compute_pixels(Uint8* pixels) {
 #endif
 }
 
-static Uint32 
-_uint32_cast_pixels(Uint8* pixels) {
-    return *(Uint32*)pixels; 
-}  
+static Uint32
+_uint32_cast_pixels(Uint8 *pixels)
+{
+    return *(Uint32 *)pixels;
+}
 
 /**
  * repr(PixelArray)
@@ -665,90 +669,147 @@ _uint32_cast_pixels(Uint8* pixels) {
 static PyObject *
 _pxarray_repr(pgPixelArrayObject *array)
 {
-    /* Use python's str.join with list to avoid quadratic concatentation. */
+    /* Use python's str.join with list to avoid quadratic concatenation */
     PyObject *str_list;
+    PyObject *separator;
+    PyObject *string;
+
     SDL_Surface *surf;
-    int bpp;
     Uint8 *pixels = array->pixels;
-    int ndim = array->shape[1] ? 2 : 1;
+
     Py_ssize_t dim0 = array->shape[0];
     Py_ssize_t dim1 = array->shape[1] ? array->shape[1] : 1;
     Py_ssize_t stride0 = array->strides[0];
     Py_ssize_t stride1 = array->strides[1];
-    Py_ssize_t x;
-    Py_ssize_t y;
+
+    Uint32 (*px_func)(Uint8 *);
+
     Uint8 *pixelrow;
     Uint8 *pixel_p;
-    Uint32 (*px_func)(Uint8*);  
 
-    if (array->surface == NULL) {
-        return RAISE(PyExc_ValueError, "Operation on closed PixelArray.");
+    int ndim = array->shape[1] ? 2 : 1;
+    int bpp;
+
+    str_list = PyList_New(0);
+
+    if (str_list == NULL) {
+        return NULL;
+    }
+
+    int closed = (array->surface == NULL);
+
+    if (closed) {
+        if (!_append_and_free_helper(
+                str_list, PyUnicode_FromString("<closed PixelArray("))) {
+            goto error;
+        }
+    }
+    else {
+        if (!_append_and_free_helper(str_list,
+                                     PyUnicode_FromString("<PixelArray("))) {
+            goto error;
+        }
+    }
+
+    if (ndim == 2) {
+        if (!_append_and_free_helper(
+                str_list,
+                PyUnicode_FromFormat("shape=(%zd, %zd)", dim0, dim1))) {
+            goto error;
+        }
+    }
+    else {
+        if (!_append_and_free_helper(
+                str_list, PyUnicode_FromFormat("shape=(%zd,)", dim0))) {
+            goto error;
+        }
+    }
+
+    if (closed) {
+        /* closed pxarrays are displayed on a single line */
+        ndim = 1;
+        goto closure;
+    }
+
+    if (!_append_and_free_helper(
+            str_list, PyUnicode_FromString(ndim == 2 ? ", [" : ", "))) {
+        goto error;
+    }
+
+    if (dim0 == 0) {
+        if (ndim == 1) {
+            if (!_append_and_free_helper(str_list,
+                                         PyUnicode_FromString("[]"))) {
+                goto error;
+            }
+        }
+        else {
+            for (Py_ssize_t y = 0; y < dim1; ++y) {
+                if (!_append_and_free_helper(
+                        str_list,
+                        PyUnicode_FromString((y != dim1 - 1) ? "\n    [],"
+                                                             : "\n    []"))) {
+                    goto error;
+                }
+            }
+        }
+        goto closure;
     }
 
     surf = pgSurface_AsSurface(array->surface);
     bpp = PG_SURF_BytesPerPixel(surf);
 
-    str_list = PyList_New(0);
-    if (str_list == NULL) {
-        return NULL;
-    }
-
-    if (!_append_and_free_helper(str_list, PyUnicode_FromString("PixelArray("))) {
-        goto error;
-    }
-
-    if (ndim == 2) {
-        if (!_append_and_free_helper(str_list, PyUnicode_FromString("["))) {
-            goto error;
-        }
-    }
-
-    pixelrow = pixels;
-
-    switch(bpp) {
+    switch (bpp) {
         case 1:
-            px_func = _uint8_pixels; 
-            break; 
+            px_func = _uint8_pixels;
+            break;
         case 2:
             px_func = _uint16_cast_pixels;
             break;
         case 3:
             px_func = _bpp3_compute_pixels;
-            break; 
+            break;
         default:
             px_func = _uint32_cast_pixels;
-            break; 
+            break;
     }
 
-    for (y = 0; y < dim1; ++y) {
-        if (!_append_and_free_helper(str_list, PyUnicode_FromString("\n  ["))) {
+    pixelrow = pixels;
+
+    for (Py_ssize_t y = 0; y < dim1; ++y) {
+        /* 4 indentation on 2D pxarrays, inline style on 1D ones */
+        if (!_append_and_free_helper(
+                str_list, PyUnicode_FromString(ndim == 2 ? "\n    [" : "["))) {
             goto error;
         }
         pixel_p = pixelrow;
-        for (x = 0; x < dim0 - 1; ++x) {
-            if (!_append_and_free_helper(str_list, PyUnicode_FromFormat("%ld, ", (long)px_func(pixel_p)))) {
+        for (Py_ssize_t x = 0; x < dim0 - 1; ++x) {
+            if (!_append_and_free_helper(
+                    str_list,
+                    PyUnicode_FromFormat("%ld, ", (long)px_func(pixel_p)))) {
                 goto error;
             }
             pixel_p += stride0;
         }
-        
-        if (!_append_and_free_helper(str_list, PyUnicode_FromFormat("%ld]", (long)px_func(pixel_p)))) {
+        if (!_append_and_free_helper(
+                str_list, PyUnicode_FromFormat(
+                              (ndim == 2 && y != dim1 - 1) ? "%ld]," : "%ld]",
+                              (long)px_func(pixel_p)))) {
             goto error;
         }
         pixelrow += stride1;
     }
 
+closure:
     if (!_append_and_free_helper(
-            str_list, PyUnicode_FromString(ndim == 2 ? "]\n)" : "\n)"))) {
+            str_list, PyUnicode_FromString(ndim == 2 ? "\n])>" : ")>"))) {
         goto error;
     }
-
-    PyObject *separator = PyUnicode_FromString("");
+    separator = PyUnicode_FromString("");
     if (separator == NULL) {
         goto error;
     }
-
-    PyObject *string = PyUnicode_Join(separator, str_list);
+    string = PyUnicode_Join(separator, str_list);
     Py_DECREF(separator);
     Py_DECREF(str_list);
     return string;
