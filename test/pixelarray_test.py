@@ -1372,7 +1372,7 @@ class PixelArrayTypeTest(unittest.TestCase, TestMixin):
         )
         ar.close()
 
-        # closed array test
+        # closed test
         sf = pygame.Surface((3, 3), depth=12)
         ar = pygame.PixelArray(sf)
         ar.close()
