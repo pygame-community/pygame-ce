@@ -1376,8 +1376,8 @@ class PixelArrayTypeTest(unittest.TestCase, TestMixin):
         sf = pygame.Surface((3, 3), depth=12)
         ar = pygame.PixelArray(sf)
         ar.close()
-        self.assertEqual(repr(ar), "<closed PixelArray(shape=(3, 3))")
-        self.assertEqual(repr(ar[0]), "<closed PixelArray(shape=(3,))")
+        self.assertEqual(repr(ar), "<closed PixelArray(shape=(3, 3))>")
+        self.assertEqual(repr(ar[0]), "<closed PixelArray(shape=(3,))>")
 
     def test_zero_size_surface(self):
         """Should not be able to create PixelArray on a surface with a width or height of 0
