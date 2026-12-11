@@ -673,6 +673,7 @@ _pxarray_repr(pgPixelArrayObject *array)
     PyObject *str_list;
     PyObject *separator;
     PyObject *string;
+    PyObject *cls_name;
 
     SDL_Surface *surf;
     Uint8 *pixels = array->pixels;
@@ -691,6 +692,7 @@ _pxarray_repr(pgPixelArrayObject *array)
     int bpp;
 
     str_list = PyList_New(0);
+    cls_name = PyType_GetName(&pgPixelArray_Type);
 
     if (str_list == NULL) {
         return NULL;
@@ -700,13 +702,13 @@ _pxarray_repr(pgPixelArrayObject *array)
 
     if (closed) {
         if (!_append_and_free_helper(
-                str_list, PyUnicode_FromString("<closed PixelArray("))) {
+                str_list, PyUnicode_FromFormat("<closed %S(", cls_name))) {
             goto error;
         }
     }
     else {
         if (!_append_and_free_helper(str_list,
-                                     PyUnicode_FromString("<PixelArray("))) {
+                                     PyUnicode_FromFormat("<%S(", cls_name))) {
             goto error;
         }
     }
@@ -812,10 +814,12 @@ closure:
     string = PyUnicode_Join(separator, str_list);
     Py_DECREF(separator);
     Py_DECREF(str_list);
+    Py_DECREF(cls_name);
     return string;
 
 error:
     Py_DECREF(str_list);
+    Py_DECREF(cls_name);
     return NULL;
 }
 
