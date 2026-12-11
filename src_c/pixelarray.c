@@ -691,11 +691,11 @@ _pxarray_repr(pgPixelArrayObject *array)
     int ndim = array->shape[1] ? 2 : 1;
     int bpp;
 
-    str_list = PyList_New(0);
     cls_name = PyType_GetName(&pgPixelArray_Type);
+    str_list = PyList_New(0);
 
-    if (str_list == NULL) {
-        return NULL;
+    if ((cls_name == NULL) || (str_list == NULL)) {
+        goto error;
     }
 
     int closed = (array->surface == NULL);
