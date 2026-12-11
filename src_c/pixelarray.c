@@ -691,55 +691,44 @@ _pxarray_repr(pgPixelArrayObject *array)
     int ndim = array->shape[1] ? 2 : 1;
     int bpp;
 
-    cls_name = PyType_GetName(&pgPixelArray_Type);
-    str_list = PyList_New(0);
+    cls_name = PyType_GetName(Py_TYPE(array));
+    if (cls_name == NULL) {
+        return NULL;
+    }
 
-    if ((cls_name == NULL) || (str_list == NULL)) {
-        goto error;
+    str_list = PyList_New(0);
+    if (str_list == NULL) {
+        Py_DECREF(cls_name);
+        return NULL;
     }
 
     int closed = (array->surface == NULL);
+    int multiline = ndim == 2 && !closed;
 
-    if (closed) {
-        if (!_append_and_free_helper(
-                str_list, PyUnicode_FromFormat("<closed %S(", cls_name))) {
-            goto error;
-        }
-    }
-    else {
-        if (!_append_and_free_helper(str_list,
-                                     PyUnicode_FromFormat("<%S(", cls_name))) {
-            goto error;
-        }
+    if (!_append_and_free_helper(
+            str_list,
+            PyUnicode_FromFormat(closed ? "<closed %S(" : "<%S(", cls_name))) {
+        goto error;
     }
 
-    if (ndim == 2) {
-        if (!_append_and_free_helper(
-                str_list,
-                PyUnicode_FromFormat("shape=(%zd, %zd)", dim0, dim1))) {
-            goto error;
-        }
-    }
-    else {
-        if (!_append_and_free_helper(
-                str_list, PyUnicode_FromFormat("shape=(%zd,)", dim0))) {
-            goto error;
-        }
+    if (!_append_and_free_helper(
+            str_list, PyUnicode_FromFormat(
+                          ndim == 2 ? "shape=(%zd, %zd)" : "shape=(%zd,)",
+                          dim0, dim1))) {
+        goto error;
     }
 
     if (closed) {
-        /* closed pxarrays are displayed on a single line */
-        ndim = 1;
         goto closure;
     }
 
     if (!_append_and_free_helper(
-            str_list, PyUnicode_FromString(ndim == 2 ? ", [" : ", "))) {
+            str_list, PyUnicode_FromString(multiline ? ", [" : ", "))) {
         goto error;
     }
 
     if (dim0 == 0) {
-        if (ndim == 1) {
+        if (!multiline) {
             if (!_append_and_free_helper(str_list,
                                          PyUnicode_FromString("[]"))) {
                 goto error;
@@ -748,9 +737,7 @@ _pxarray_repr(pgPixelArrayObject *array)
         else {
             for (Py_ssize_t y = 0; y < dim1; ++y) {
                 if (!_append_and_free_helper(
-                        str_list,
-                        PyUnicode_FromString((y != dim1 - 1) ? "\n    [],"
-                                                             : "\n    []"))) {
+                        str_list, PyUnicode_FromString("\n    [],"))) {
                     goto error;
                 }
             }
@@ -781,7 +768,7 @@ _pxarray_repr(pgPixelArrayObject *array)
     for (Py_ssize_t y = 0; y < dim1; ++y) {
         /* 4 indentation on 2D pxarrays, inline style on 1D ones */
         if (!_append_and_free_helper(
-                str_list, PyUnicode_FromString(ndim == 2 ? "\n    [" : "["))) {
+                str_list, PyUnicode_FromString(multiline ? "\n    [" : "["))) {
             goto error;
         }
         pixel_p = pixelrow;
@@ -794,9 +781,8 @@ _pxarray_repr(pgPixelArrayObject *array)
             pixel_p += stride0;
         }
         if (!_append_and_free_helper(
-                str_list, PyUnicode_FromFormat(
-                              (ndim == 2 && y != dim1 - 1) ? "%ld]," : "%ld]",
-                              (long)px_func(pixel_p)))) {
+                str_list, PyUnicode_FromFormat(multiline ? "%ld]," : "%ld]",
+                                               (long)px_func(pixel_p)))) {
             goto error;
         }
         pixelrow += stride1;
@@ -804,7 +790,7 @@ _pxarray_repr(pgPixelArrayObject *array)
 
 closure:
     if (!_append_and_free_helper(
-            str_list, PyUnicode_FromString(ndim == 2 ? "\n])>" : ")>"))) {
+            str_list, PyUnicode_FromString(multiline ? "\n])>" : ")>"))) {
         goto error;
     }
     separator = PyUnicode_FromString("");
@@ -815,6 +801,7 @@ closure:
     Py_DECREF(separator);
     Py_DECREF(str_list);
     Py_DECREF(cls_name);
+    /* string can be NULL */
     return string;
 
 error:

@@ -1302,7 +1302,7 @@ class PixelArrayTypeTest(unittest.TestCase, TestMixin):
         sf = pygame.Surface((1, 1), depth=32)
         ar = pygame.PixelArray(sf)
         ar[0, 0] = 42
-        self.assertEqual(repr(ar), "<PixelArray(shape=(1, 1), [\n    [42]\n])>")
+        self.assertEqual(repr(ar), "<PixelArray(shape=(1, 1), [\n    [42],\n])>")
         ar.close()
 
         # (1, 5) test
@@ -1311,7 +1311,7 @@ class PixelArrayTypeTest(unittest.TestCase, TestMixin):
         ar[...] = 10
         self.assertEqual(
             repr(ar),
-            "<PixelArray(shape=(1, 5), [\n    [10],\n    [10],\n    [10],\n    [10],\n    [10]\n])>",
+            "<PixelArray(shape=(1, 5), [\n    [10],\n    [10],\n    [10],\n    [10],\n    [10],\n])>",
         )
         ar.close()
 
@@ -1320,7 +1320,7 @@ class PixelArrayTypeTest(unittest.TestCase, TestMixin):
         ar = pygame.PixelArray(sf)
         ar[...] = 20
         self.assertEqual(
-            repr(ar), "<PixelArray(shape=(5, 1), [\n    [20, 20, 20, 20, 20]\n])>"
+            repr(ar), "<PixelArray(shape=(5, 1), [\n    [20, 20, 20, 20, 20],\n])>"
         )
         ar.close()
 
@@ -1330,7 +1330,7 @@ class PixelArrayTypeTest(unittest.TestCase, TestMixin):
         ar[...] = 30
         self.assertEqual(
             repr(ar),
-            "<PixelArray(shape=(3, 3), [\n    [30, 30, 30],\n    [30, 30, 30],\n    [30, 30, 30]\n])>",
+            "<PixelArray(shape=(3, 3), [\n    [30, 30, 30],\n    [30, 30, 30],\n    [30, 30, 30],\n])>",
         )
         ar.close()
 
@@ -1343,7 +1343,7 @@ class PixelArrayTypeTest(unittest.TestCase, TestMixin):
 
         self.assertEqual(
             repr(ar),
-            "<PixelArray(shape=(4, 2), [\n    [0, 1, 2, 3],\n    [10, 11, 12, 13]\n])>",
+            "<PixelArray(shape=(4, 2), [\n    [0, 1, 2, 3],\n    [10, 11, 12, 13],\n])>",
         )
         ar.close()
 
@@ -1354,7 +1354,7 @@ class PixelArrayTypeTest(unittest.TestCase, TestMixin):
             ar[...] = 67  # ;)
             self.assertEqual(
                 repr(ar),
-                "<PixelArray(shape=(2, 2), [\n    [67, 67],\n    [67, 67]\n])>",
+                "<PixelArray(shape=(2, 2), [\n    [67, 67],\n    [67, 67],\n])>",
             )
             ar.close()
 
@@ -1368,12 +1368,12 @@ class PixelArrayTypeTest(unittest.TestCase, TestMixin):
         # slice test
         self.assertEqual(
             repr(ar[1:3]),
-            "<PixelArray(shape=(2, 3), [\n    [42, 42],\n    [42, 42],\n    [42, 42]\n])>",
+            "<PixelArray(shape=(2, 3), [\n    [42, 42],\n    [42, 42],\n    [42, 42],\n])>",
         )
         ar.close()
 
         # closed test
-        sf = pygame.Surface((3, 3), depth=12)
+        sf = pygame.Surface((3, 3), depth=16)
         ar = pygame.PixelArray(sf)
         sar = ar[0]
         sar.close()
@@ -1381,6 +1381,14 @@ class PixelArrayTypeTest(unittest.TestCase, TestMixin):
 
         self.assertEqual(repr(ar), "<closed PixelArray(shape=(3, 3))>")
         self.assertEqual(repr(sar), "<closed PixelArray(shape=(3,))>")
+
+        class SubPixelArray(pygame.PixelArray):
+            pass
+
+        sf = pygame.Surface((1, 1), depth=8)
+        ar = SubPixelArray(sf)
+        ar[...] = 0
+        self.assertEqual(repr(ar), "<SubPixelArray(shape=(1, 1), [\n    [0],\n])>")
 
     def test_zero_size_surface(self):
         """Should not be able to create PixelArray on a surface with a width or height of 0
