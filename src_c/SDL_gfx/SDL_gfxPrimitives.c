@@ -4844,8 +4844,8 @@ _pieColor(SDL_Surface *dst, Sint16 x, Sint16 y, Sint16 rad, Sint16 start,
      */
     dr = (double)rad;
     deltaAngle = 3.0 / dr;
-    start_angle = (double)start * (M_PI / 180.0);
-    end_angle = (double)end * (M_PI / 180.0);
+    start_angle = DEG2RAD((double)start);
+    end_angle = DEG2RAD((double)end);
     if (start > end) {
         end_angle += (TWO_PI);
     }
