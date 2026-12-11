@@ -415,6 +415,43 @@ controller_set_led(pgControllerObject *self, PyObject *arg)
 #endif
 }
 
+static PyObject *
+controller_send_effect(pgControllerObject *self, PyObject *arg)
+{
+    PyObject *data;
+    int ok;
+
+    CONTROLLER_INIT_CHECK();
+
+    // Accepts a bytes-like object or an iterable of ints in range(256),
+    // like bytes() does (TypeError/ValueError already set on failure)
+    data = PyBytes_FromObject(arg);
+    if (!data) {
+        return NULL;
+    }
+    if (PyBytes_GET_SIZE(data) > INT_MAX) {
+        Py_DECREF(data);
+        return RAISE(PyExc_ValueError, "effect data is too large");
+    }
+
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    ok = SDL_SendGamepadEffect(self->controller, PyBytes_AS_STRING(data),
+                               (int)PyBytes_GET_SIZE(data));
+    if (!ok) {
+        // Clear the error message, for example if the controller doesn't
+        // support custom effects
+        (void)SDL_GetError();
+    }
+#elif SDL_VERSION_ATLEAST(2, 0, 16)
+    ok = SDL_GameControllerSendEffect(self->controller, PyBytes_AS_STRING(data),
+                                      (int)PyBytes_GET_SIZE(data)) == 0;
+#else
+    ok = 0;
+#endif
+    Py_DECREF(data);
+    return PyBool_FromLong(ok);
+}
+
 static PyMethodDef controller_methods[] = {
     {"from_joystick", (PyCFunction)controller_from_joystick,
      METH_CLASS | METH_VARARGS | METH_KEYWORDS,
@@ -442,6 +479,8 @@ static PyMethodDef controller_methods[] = {
     {"stop_rumble", (PyCFunction)controller_stop_rumble, METH_NOARGS,
      DOC_SDL2_CONTROLLER_CONTROLLER_STOPRUMBLE},
     {"set_led", (PyCFunction)controller_set_led, METH_O, DOC_SDL2_CONTROLLER_CONTROLLER_SETLED},
+    {"send_effect", (PyCFunction)controller_send_effect, METH_O,
+     DOC_SDL2_CONTROLLER_CONTROLLER_SENDEFFECT},
     {NULL, NULL, 0, NULL}};
 
 static PyMemberDef controller_members[] = {
