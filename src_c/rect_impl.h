@@ -879,6 +879,14 @@ RectExport_dealloc(RectObject *self)
 static int
 RectExport_init(RectObject *self, PyObject *args, PyObject *kwds)
 {
+    if (kwds != NULL && PyDict_Size(kwds) > 0) {
+        PyErr_Format(PyExc_TypeError,
+                     "%s constructor does not accept keyword arguments, "
+                     "consider using move_to",
+                     ObjectName);
+        return -1;
+    }
+
     if (PyTuple_GET_SIZE(args) == 0) {
         return 0;
     }
