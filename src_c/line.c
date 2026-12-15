@@ -507,29 +507,20 @@ pg_line_set_centery(pgLineObject *self, PyObject *value, void *closure)
 static PyObject *
 pg_line_getangle(pgLineObject *self, void *closure)
 {
-    double dx = self->line.bx - self->line.ax;
-
-    if (dx == 0.0)
-        return (self->line.by > self->line.ay) ? PyFloat_FromDouble(-90.0)
-                                               : PyFloat_FromDouble(90.0);
-
-    double dy = self->line.by - self->line.ay;
-    double gradient = dy / dx;
-
-    return PyFloat_FromDouble(-RAD_TO_DEG(atan(gradient)));
+    return PyFloat_FromDouble(RAD2DEG(
+        atan2(self->line.by - self->line.ay, self->line.bx - self->line.ax)));
 }
 
 static PyObject *
 pg_line_getslope(pgLineObject *self, void *closure)
 {
-    double dem = self->line.bx - self->line.ax;
-    if (dem == 0) {
-        return PyFloat_FromDouble(0);
+    double dx = self->line.bx - self->line.ax;
+    if (dx == 0.0) {
+        return RAISE(PyExc_ZeroDivisionError,
+                     "slope of a vertical line is undefined");
     }
 
-    double slope = (self->line.by - self->line.ay) / dem;
-
-    return PyFloat_FromDouble(slope);
+    return PyFloat_FromDouble((self->line.by - self->line.ay) / dx);
 }
 
 static PyGetSetDef pg_line_getsets[] = {

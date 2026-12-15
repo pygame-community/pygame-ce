@@ -2108,36 +2108,56 @@ class LineTypeTest(unittest.TestCase):
 
     def test_attrib_angle(self):
         """a full test for the angle attribute"""
-        expected_angle = -83.93394864782331
-        line = Line(300.0, 400.0, 400.0, 1341.0)
-        self.assertAlmostEqual(line.angle, expected_angle)
+        lines = [
+            (Line(300.0, 400.0, 400.0, 1341.0), 83.93394864782331),
+            (Line(300.0, 400.0, 400.0, 371.0), -16.17215901578255),
+            (Line(45.0, 32.0, 94.0, 67.0), 35.53767779197438),
+            (Line(544.0, 235.0, 382.0, 13.0), -126.11934084947974),
+            (Line(0, 0, 10, 0), 0.0),
+            (Line(0, 0, 0, 10), 90.0),
+            (Line(0, 0, 0, -10), -90.0),
+            (Line(0, 0, -10, 0), 180.0),
+            (Line(0, 0, -10, 10), 135.0),
+            (Line(0, 0, -10, -10), -135.0),
+            (Line(5, 5, 5, 5), 0.0),
+        ]
 
-        expected_angle = 16.17215901578255
-        line = Line(300.0, 400.0, 400.0, 371.0)
-        self.assertAlmostEqual(line.angle, expected_angle)
+        for line, expected_angle in lines:
+            self.assertAlmostEqual(line.angle, expected_angle)
+            self.assertAlmostEqual(
+                line.angle,
+                math.degrees(math.atan2(line.by - line.ay, line.bx - line.ax)),
+            )
+            self.assertAlmostEqual(
+                line.angle, (Vector2(line.b) - Vector2(line.a)).angle
+            )
 
-        expected_angle = -35.53767779197438
-        line = Line(45.0, 32.0, 94.0, 67.0)
-        self.assertAlmostEqual(line.angle, expected_angle)
-
-        expected_angle = -53.88065915052025
-        line = Line(544.0, 235.0, 382.0, 13.0)
-        self.assertAlmostEqual(line.angle, expected_angle)
+        line = Line(0, 0, 1, 0)
+        with self.assertRaises(AttributeError):
+            line.angle = 10
+        with self.assertRaises(AttributeError):
+            del line.angle
 
     def test_attrib_slope(self):
         """a full test for the slope attribute"""
         lines = [
-            [Line(2, 2, 4, 4), 1, False],
-            [Line(4.6, 2.3, 1.6, 7.3), -5 / 3, True],
-            [Line(2, 0, 2, 1), 0, False],
-            [Line(1.2, 3.2, 4.5, 3.2), 0, False],
+            (Line(2, 2, 4, 4), 1.0),
+            (Line(4.6, 2.3, 1.6, 7.3), -5 / 3),
+            (Line(1.2, 3.2, 4.5, 3.2), 0.0),
         ]
 
-        for l in lines:
-            if l[2]:
-                self.assertAlmostEqual(l[0].slope, l[1])
-            else:
-                self.assertAlmostEqual(l[0].slope, l[1])
+        for line, expected_slope in lines:
+            self.assertAlmostEqual(line.slope, expected_slope)
+
+        for line in (Line(2, 0, 2, 1), Line(2, 1, 2, 0), Line(3, 3, 3, 3)):
+            with self.assertRaises(ZeroDivisionError):
+                line.slope
+
+        line = Line(0, 0, 1, 0)
+        with self.assertRaises(AttributeError):
+            line.slope = 10
+        with self.assertRaises(AttributeError):
+            del line.slope
 
     def test_meth_copy(self):
         line = Line(1, 2, 3, 4)
