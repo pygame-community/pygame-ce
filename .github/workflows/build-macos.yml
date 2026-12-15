@@ -20,50 +20,8 @@ permissions:
   contents: read
 
 jobs:
-  deps:
-    name: ${{ matrix.macarch }} deps
-    runs-on: ${{ matrix.os }}
-    strategy:
-      matrix:
-        # make arm64 deps and x86_64 deps
-        include:
-          - { macarch: arm64, os: macos-15 }
-          - { macarch: x86_64, os: macos-15 }
-
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Test for Mac Deps cache hit
-        id: macdep-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ github.workspace }}/pygame_mac_deps_${{ matrix.macarch }}
-          # The hash of all files in deps is
-          # the key to the cache. If anything changes here, the deps are built again
-          key: macdep-${{ hashFiles('buildconfig/deps/**') }}-${{ matrix.macarch }}-${{ matrix.os }}
-          lookup-only: true
-
-      # build mac deps on cache miss
-      - name: Build Mac Deps
-        if: steps.macdep-cache.outputs.cache-hit != 'true'
-        run: |
-          export MAC_ARCH="${{ matrix.macarch }}"
-          brew install coreutils
-          cd buildconfig/deps/mac
-          bash ./build_mac_deps.sh
-
-      # Uncomment when you want to manually verify the deps by downloading them
-      # - name: Upload Mac deps
-      #   uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-      #   with:
-      #     name: pygame-mac-deps-${{ matrix.macarch }}
-      #     path: ${{ github.workspace }}/pygame_mac_deps_${{ matrix.macarch }}
-
   build:
     name: ${{ matrix.name || matrix.macarch }}
-    needs: deps
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false  # if a particular matrix build fails, don't skip the rest
@@ -111,11 +69,35 @@ jobs:
 
       - name: Fetch Mac deps
         id: macdep-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ github.workspace }}/pygame_mac_deps_${{ matrix.macarch }}
+          # The hash of all files in deps is
+          # the key to the cache. If anything changes here, the deps are built again
           key: macdep-${{ hashFiles('buildconfig/deps/**') }}-${{ matrix.macarch }}-${{ matrix.os }}
-          fail-on-cache-miss: true
+
+      # build mac deps on cache miss
+      - name: Build Mac Deps
+        if: steps.macdep-cache.outputs.cache-hit != 'true'
+        run: |
+          brew install coreutils
+          cd buildconfig/deps/mac
+          bash ./build_mac_deps.sh
+
+      # Saved right away, so the deps are kept even if a wheel fails to build or test
+      - name: Save Mac deps
+        if: steps.macdep-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ github.workspace }}/pygame_mac_deps_${{ matrix.macarch }}
+          key: ${{ steps.macdep-cache.outputs.cache-primary-key }}
+
+      # Uncomment when you want to manually verify the deps by downloading them
+      # - name: Upload Mac deps
+      #   uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      #   with:
+      #     name: pygame-mac-deps-${{ matrix.name || matrix.macarch }}
+      #     path: ${{ github.workspace }}/pygame_mac_deps_${{ matrix.macarch }}
 
       - name: Build and test wheels
         uses: pypa/cibuildwheel@e090b81e30c4d855ea63bf4b6e59204c09a101ae # v4.2.1
