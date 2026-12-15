@@ -140,6 +140,7 @@ pg_neon_at_runtime_but_uncompiled()
         dstp = (Uint32 *)dstp128 + dstskip;               \
     }
 
+/* Exact x / 255 (rounded down) for x <= 255 * 255 */
 #define DO_SSE2_DIV255_U16(MM128I) \
     _mm_srli_epi16(_mm_mulhi_epu16(MM128I, _mm_set1_epi16((short)0x8081)), 7);
 
@@ -345,18 +346,23 @@ alphablit_alpha_sse2_argb_no_surf_alpha(SDL_BlitInfo *info)
                     mm_src_alpha = _mm_and_si128(mm_src, mm_alpha_mask);
                     mm_dst_alpha = _mm_and_si128(mm_dst, mm_alpha_mask);
 
+                    /* 0xFFFFFFFF for pixels whose dst alpha is 0 */
                     __m128i mask = _mm_cmpeq_epi32(mm_dst_alpha, mm_zero);
 
+                    /* Move each alpha to the low byte of its pixel */
                     mm_src_alpha = _mm_srli_si128(mm_src_alpha, 3);
                     mm_dst_alpha = _mm_srli_si128(mm_dst_alpha, 3);
+                    /* srcA + dstA - srcA * dstA / 255 */
                     mm_res_a = _mm_add_epi16(mm_src_alpha, mm_dst_alpha);
                     temp = _mm_mullo_epi16(mm_dst_alpha, mm_src_alpha);
                     temp = DO_SSE2_DIV255_U16(temp);
-                    mm_res_a = _mm_subs_epi16(mm_res_a, temp);
+                    mm_res_a = _mm_sub_epi16(mm_res_a, temp);
                     mm_res_a = _mm_slli_epi32(mm_res_a, 24);
                     /* === End of alpha calculation === */
 
                     /* === Calculate the new RGB === */
+                    /* ((dstRGB << 8) + (srcRGB - dstRGB) * srcA + srcRGB) >> 8
+                     * Never exceeds 65535, so 16-bit lanes are enough. */
 
                     /* do the low 16 bits first */
                     mm_srcA = _mm_unpacklo_epi8(mm_src, mm_zero);
@@ -364,6 +370,7 @@ alphablit_alpha_sse2_argb_no_surf_alpha(SDL_BlitInfo *info)
 
                     mm_sub = _mm_sub_epi16(mm_srcA, mm_dstA);
 
+                    /* Copy srcA of pixels 0 and 1 to all their channels */
                     mm_src_alpha_A =
                         _mm_unpacklo_epi16(mm_src_alpha, mm_src_alpha);
                     mm_src_alpha_A = _mm_shuffle_epi32(
@@ -382,6 +389,7 @@ alphablit_alpha_sse2_argb_no_surf_alpha(SDL_BlitInfo *info)
 
                     mm_sub = _mm_sub_epi16(mm_srcB, mm_dstB);
 
+                    /* Same for pixels 2 and 3 */
                     mm_src_alpha_B =
                         _mm_unpackhi_epi16(mm_src_alpha, mm_src_alpha);
                     mm_src_alpha_B = _mm_shuffle_epi32(
@@ -400,6 +408,8 @@ alphablit_alpha_sse2_argb_no_surf_alpha(SDL_BlitInfo *info)
                     mm_res_pixels = _mm_and_si128(mm_res_pixels, mm_rgb_mask);
                     mm_res_pixels = _mm_or_si128(mm_res_pixels, mm_res_a);
 
+                    /* Where dst alpha is 0, copy src (same as the check in the
+                     * tail loop) */
                     mm_res_pixels =
                         pg_mm_blendv_epi8(mm_res_pixels, mm_src, mask);
 
@@ -414,6 +424,8 @@ alphablit_alpha_sse2_argb_no_surf_alpha(SDL_BlitInfo *info)
         dstp = (Uint32 *)dstp128;
 
         for (i = 0; i < pxl_excess; i++) {
+            /* dst is fully transparent: copy src instead of blending with
+             * an invisible color */
             if (!(*dstp & amask)) {
                 *dstp++ = *srcp++;
                 continue;
@@ -432,7 +444,7 @@ alphablit_alpha_sse2_argb_no_surf_alpha(SDL_BlitInfo *info)
             temp = _mm_mullo_epi16(mm_dst_alpha, mm_src_alpha);
             temp = DO_SSE2_DIV255_U16(temp);
 
-            mm_res_a = _mm_subs_epu16(mm_res_a, temp);
+            mm_res_a = _mm_sub_epi16(mm_res_a, temp);
             mm_res_a = _mm_slli_epi32(mm_res_a, 24);
 
             /* === End of alpha calculation === */
@@ -444,6 +456,7 @@ alphablit_alpha_sse2_argb_no_surf_alpha(SDL_BlitInfo *info)
 
             mm_sub = _mm_sub_epi16(mm_srcA, mm_dstA);
 
+            /* Word 1 of the pixel is A << 8 | R: copy it to 4 words, keep A */
             mm_src_alpha_A =
                 _mm_shufflelo_epi16(mm_src, _MM_SHUFFLE(1, 1, 1, 1));
             mm_src_alpha_A = _mm_srli_epi16(mm_src_alpha_A, 8);
