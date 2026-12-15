@@ -131,14 +131,16 @@ _make_surface(pgPixelArrayObject *array, PyObject *args)
      * create a new surface with the array dimensions */
     if (!same_dims) {
         if (!(temp_surf = PG_CreateSurface((int)dim0, (int)dim1,
-                                           surf->format->format)))
+                                           PG_SURF_FORMATENUM(surf)))) {
             return RAISE(pgExc_SDLError, SDL_GetError());
+        }
     }
 
     /* Ensure the new surface has the same format as the original */
     new_surf = PG_ConvertSurface(temp_surf, surf->format);
-    if (temp_surf != surf)
+    if (temp_surf != surf) {
         SDL_FreeSurface(temp_surf);
+    }
 
     if (!new_surf) {
         return RAISE(pgExc_SDLError, SDL_GetError());
@@ -151,11 +153,12 @@ _make_surface(pgPixelArrayObject *array, PyObject *args)
     }
 
     /* if the surf and array dims match just return a copy */
-    if (same_dims)
+    if (same_dims) {
         return (PyObject *)new_surface;
+    }
 
     /* Acquire a temporary lock. */
-    if (SDL_MUSTLOCK(new_surf) == 0) {
+    if (SDL_MUSTLOCK(new_surf)) {
         SDL_LockSurface(new_surf);
     }
 
@@ -234,7 +237,7 @@ _make_surface(pgPixelArrayObject *array, PyObject *args)
     }
     Py_END_ALLOW_THREADS;
 
-    if (SDL_MUSTLOCK(new_surf) == 0) {
+    if (SDL_MUSTLOCK(new_surf)) {
         SDL_UnlockSurface(new_surf);
     }
     return (PyObject *)new_surface;
@@ -339,7 +342,6 @@ _replace_color(pgPixelArrayObject *array, PyObject *args, PyObject *kwds)
     PyObject *delcolor = 0;
     PyObject *replcolor = 0;
     SDL_Surface *surf;
-    SDL_PixelFormat *format;
     Py_ssize_t dim0 = array->shape[0];
     Py_ssize_t dim1 = array->shape[1];
     Py_ssize_t stride0 = array->strides[0];
@@ -372,8 +374,13 @@ _replace_color(pgPixelArrayObject *array, PyObject *args, PyObject *kwds)
                      "distance must be in the range from 0.0 to 1.0");
     }
 
-    format = surf->format;
-    bpp = PG_SURF_BytesPerPixel(surf);
+    PG_PixelFormat *format;
+    SDL_Palette *palette;
+    if (!PG_GetSurfaceDetails(surf, &format, &palette)) {
+        return RAISE(pgExc_SDLError, SDL_GetError());
+    }
+
+    bpp = PG_FORMAT_BytesPerPixel(format);
 
     if (!_get_color_from_object(delcolor, surf, &dcolor) ||
         !_get_color_from_object(replcolor, surf, &rcolor)) {
@@ -385,7 +392,7 @@ _replace_color(pgPixelArrayObject *array, PyObject *args, PyObject *kwds)
     }
 
     if (distance != 0.0) {
-        SDL_GetRGB(dcolor, format, &r1, &g1, &b1);
+        PG_GetRGB(dcolor, format, palette, &r1, &g1, &b1);
     }
 
     if (!dim1) {
@@ -403,7 +410,7 @@ _replace_color(pgPixelArrayObject *array, PyObject *args, PyObject *kwds)
                 for (x = 0; x < dim0; ++x) {
                     px_p = pixel_p;
                     if (distance != 0.0) {
-                        GET_PIXELVALS_1(r2, g2, b2, a2, px_p, format);
+                        GET_PIXELVALS_1(r2, g2, b2, a2, px_p, palette);
                         if (COLOR_DIFF_RGB(wr, wg, wb, r1, g1, b1, r2, g2,
                                            b2) <= distance) {
                             *px_p = (Uint8)rcolor;
@@ -428,7 +435,7 @@ _replace_color(pgPixelArrayObject *array, PyObject *args, PyObject *kwds)
                     px_p = (Uint16 *)pixel_p;
                     if (distance != 0.0) {
                         GET_PIXELVALS(r2, g2, b2, a2, (Uint32)*px_p, format,
-                                      ppa);
+                                      palette, ppa);
                         if (COLOR_DIFF_RGB(wr, wg, wb, r1, g1, b1, r2, g2,
                                            b2) <= distance) {
                             *px_p = (Uint16)rcolor;
@@ -443,15 +450,6 @@ _replace_color(pgPixelArrayObject *array, PyObject *args, PyObject *kwds)
             }
         } break;
         case 3: {
-#if (SDL_BYTEORDER == SDL_LIL_ENDIAN)
-            Uint32 Roffset = format->Rshift >> 3;
-            Uint32 Goffset = format->Gshift >> 3;
-            Uint32 Boffset = format->Bshift >> 3;
-#else
-            Uint32 Roffset = 2 - (format->Rshift >> 3);
-            Uint32 Goffset = 2 - (format->Gshift >> 3);
-            Uint32 Boffset = 2 - (format->Bshift >> 3);
-#endif
             Uint32 pxcolor;
             int ppa =
                 (SDL_ISPIXELFORMAT_ALPHA(format->format) && format->Amask);
@@ -459,22 +457,39 @@ _replace_color(pgPixelArrayObject *array, PyObject *args, PyObject *kwds)
             for (y = 0; y < dim1; ++y) {
                 pixel_p = pixelrow;
                 for (x = 0; x < dim0; ++x) {
-                    pxcolor = (((Uint32)pixel_p[Roffset] << 16) +
-                               ((Uint32)pixel_p[Goffset] << 8) +
-                               ((Uint32)pixel_p[Boffset]));
+#if (SDL_BYTEORDER == SDL_LIL_ENDIAN)
+                    pxcolor = pixel_p[0] | ((Uint32)pixel_p[1] << 8) |
+                              ((Uint32)pixel_p[2] << 16);
+#else
+                    pxcolor = pixel_p[2] | ((Uint32)pixel_p[1] << 8) |
+                              ((Uint32)pixel_p[0] << 16);
+#endif
                     if (distance != 0.0) {
-                        GET_PIXELVALS(r2, g2, b2, a2, pxcolor, format, ppa);
+                        GET_PIXELVALS(r2, g2, b2, a2, pxcolor, format, palette,
+                                      ppa);
                         if (COLOR_DIFF_RGB(wr, wg, wb, r1, g1, b1, r2, g2,
                                            b2) <= distance) {
-                            pixel_p[Roffset] = (Uint8)(rcolor >> 16);
-                            pixel_p[Goffset] = (Uint8)(rcolor >> 8);
-                            pixel_p[Boffset] = (Uint8)rcolor;
+#if (SDL_BYTEORDER == SDL_LIL_ENDIAN)
+                            pixel_p[0] = (Uint8)rcolor;
+                            pixel_p[1] = (Uint8)(rcolor >> 8);
+                            pixel_p[2] = (Uint8)(rcolor >> 16);
+#else
+                            pixel_p[0] = (Uint8)(rcolor >> 16);
+                            pixel_p[1] = (Uint8)(rcolor >> 8);
+                            pixel_p[2] = (Uint8)rcolor;
+#endif
                         }
                     }
                     else if (pxcolor == dcolor) {
-                        pixel_p[Roffset] = (Uint8)(rcolor >> 16);
-                        pixel_p[Goffset] = (Uint8)(rcolor >> 8);
-                        pixel_p[Boffset] = (Uint8)rcolor;
+#if (SDL_BYTEORDER == SDL_LIL_ENDIAN)
+                        pixel_p[0] = (Uint8)rcolor;
+                        pixel_p[1] = (Uint8)(rcolor >> 8);
+                        pixel_p[2] = (Uint8)(rcolor >> 16);
+#else
+                        pixel_p[0] = (Uint8)(rcolor >> 16);
+                        pixel_p[1] = (Uint8)(rcolor >> 8);
+                        pixel_p[2] = (Uint8)rcolor;
+#endif
                     }
                     pixel_p += stride0;
                 }
@@ -484,15 +499,16 @@ _replace_color(pgPixelArrayObject *array, PyObject *args, PyObject *kwds)
         default: /* case 4: */
         {
             Uint32 *px_p;
-            int ppa = (SDL_ISPIXELFORMAT_ALPHA(format->format) &&
-                       surf->format->Amask);
+            int ppa =
+                (SDL_ISPIXELFORMAT_ALPHA(format->format) && format->Amask);
 
             for (y = 0; y < dim1; ++y) {
                 pixel_p = pixelrow;
                 for (x = 0; x < dim0; ++x) {
                     px_p = (Uint32 *)pixel_p;
                     if (distance != 0.0) {
-                        GET_PIXELVALS(r2, g2, b2, a2, *px_p, format, ppa);
+                        GET_PIXELVALS(r2, g2, b2, a2, *px_p, format, palette,
+                                      ppa);
                         if (COLOR_DIFF_RGB(wr, wg, wb, r1, g1, b1, r2, g2,
                                            b2) <= distance) {
                             *px_p = rcolor;
@@ -530,7 +546,6 @@ _extract_color(pgPixelArrayObject *array, PyObject *args, PyObject *kwds)
     Py_ssize_t y;
     PyObject *surface;
     SDL_Surface *surf;
-    SDL_PixelFormat *format;
     pgPixelArrayObject *new_array;
     Py_ssize_t dim0;
     Py_ssize_t dim1;
@@ -570,16 +585,23 @@ _extract_color(pgPixelArrayObject *array, PyObject *args, PyObject *kwds)
     }
 
     surf = pgSurface_AsSurface(surface);
-    format = surf->format;
-    bpp = PG_SURF_BytesPerPixel(surf);
+
+    PG_PixelFormat *format;
+    SDL_Palette *palette;
+    if (!PG_GetSurfaceDetails(surf, &format, &palette)) {
+        return RAISE(pgExc_SDLError, SDL_GetError());
+    }
+
+    bpp = PG_FORMAT_BytesPerPixel(format);
+
     dim0 = new_array->shape[0];
     dim1 = new_array->shape[1];
     stride0 = new_array->strides[0];
     stride1 = new_array->strides[1];
     pixels = new_array->pixels;
 
-    black = SDL_MapRGBA(format, 0, 0, 0, 255);
-    white = SDL_MapRGBA(format, 255, 255, 255, 255);
+    black = PG_MapRGBA(format, palette, 0, 0, 0, 255);
+    white = PG_MapRGBA(format, palette, 255, 255, 255, 255);
 
     if (!_get_color_from_object(excolor, surf, &color)) {
         Py_DECREF(new_array);
@@ -587,7 +609,7 @@ _extract_color(pgPixelArrayObject *array, PyObject *args, PyObject *kwds)
     }
 
     if (distance != 0.0) {
-        SDL_GetRGB(color, format, &r1, &g1, &b1);
+        PG_GetRGB(color, format, palette, &r1, &g1, &b1);
     }
 
     if (!dim1) {
@@ -605,7 +627,7 @@ _extract_color(pgPixelArrayObject *array, PyObject *args, PyObject *kwds)
                 for (x = 0; x < dim0; ++x) {
                     px_p = pixel_p;
                     if (distance != 0.0) {
-                        GET_PIXELVALS_1(r2, g2, b2, a2, px_p, format);
+                        GET_PIXELVALS_1(r2, g2, b2, a2, px_p, palette);
                         if (COLOR_DIFF_RGB(wr, wg, wb, r1, g1, b1, r2, g2,
                                            b2) <= distance) {
                             *px_p = (Uint8)white;
@@ -633,7 +655,7 @@ _extract_color(pgPixelArrayObject *array, PyObject *args, PyObject *kwds)
                     px_p = (Uint16 *)pixel_p;
                     if (distance != 0.0) {
                         GET_PIXELVALS(r2, g2, b2, a2, (Uint32)*px_p, format,
-                                      ppa);
+                                      palette, ppa);
                         if (COLOR_DIFF_RGB(wr, wg, wb, r1, g1, b1, r2, g2,
                                            b2) <= distance) {
                             *px_p = (Uint16)white;
@@ -677,7 +699,8 @@ _extract_color(pgPixelArrayObject *array, PyObject *args, PyObject *kwds)
                                ((Uint32)pixel_p[Goffset] << 8) +
                                ((Uint32)pixel_p[Boffset]));
                     if (distance != 0.0) {
-                        GET_PIXELVALS(r2, g2, b2, a2, pxcolor, format, ppa);
+                        GET_PIXELVALS(r2, g2, b2, a2, pxcolor, format, palette,
+                                      ppa);
                         if (COLOR_DIFF_RGB(wr, wg, wb, r1, g1, b1, r2, g2,
                                            b2) <= distance) {
                             pixel_p[Roffset] = white_r;
@@ -716,7 +739,8 @@ _extract_color(pgPixelArrayObject *array, PyObject *args, PyObject *kwds)
                 for (x = 0; x < dim0; ++x) {
                     px_p = (Uint32 *)pixel_p;
                     if (distance != 0.0) {
-                        GET_PIXELVALS(r2, g2, b2, a2, *px_p, format, ppa);
+                        GET_PIXELVALS(r2, g2, b2, a2, *px_p, format, palette,
+                                      ppa);
                         if (COLOR_DIFF_RGB(wr, wg, wb, r1, g1, b1, r2, g2,
                                            b2) <= distance) {
                             *px_p = white;
@@ -745,11 +769,9 @@ _compare(pgPixelArrayObject *array, PyObject *args, PyObject *kwds)
     Py_ssize_t dim0 = array->shape[0];
     Py_ssize_t dim1 = array->shape[1];
     SDL_Surface *surf;
-    SDL_PixelFormat *format;
     pgPixelArrayObject *other_array;
     PyObject *weights = 0;
     SDL_Surface *other_surf;
-    SDL_PixelFormat *other_format;
     Py_ssize_t other_stride0;
     Py_ssize_t other_stride1;
     Uint8 *other_pixels;
@@ -767,7 +789,6 @@ _compare(pgPixelArrayObject *array, PyObject *args, PyObject *kwds)
     Py_ssize_t y;
     pgPixelArrayObject *new_array;
     PyObject *new_surface;
-    SDL_PixelFormat *new_format;
     Py_ssize_t stride0;
     Py_ssize_t stride1;
     Uint8 *pixels;
@@ -800,10 +821,18 @@ _compare(pgPixelArrayObject *array, PyObject *args, PyObject *kwds)
         return 0;
     }
 
-    format = surf->format;
-    bpp = PG_SURF_BytesPerPixel(surf);
     other_surf = pgSurface_AsSurface(other_array->surface);
-    other_format = other_surf->format;
+
+    PG_PixelFormat *format, *other_format;
+    SDL_Palette *palette, *other_palette;
+    if (!PG_GetSurfaceDetails(surf, &format, &palette)) {
+        return RAISE(pgExc_SDLError, SDL_GetError());
+    }
+    if (!PG_GetSurfaceDetails(other_surf, &other_format, &other_palette)) {
+        return RAISE(pgExc_SDLError, SDL_GetError());
+    }
+
+    bpp = PG_SURF_BytesPerPixel(surf);
 
     if (PG_FORMAT_BytesPerPixel(other_format) != bpp) {
         /* bpp do not match. We cannot guarantee that the padding and co
@@ -828,13 +857,12 @@ _compare(pgPixelArrayObject *array, PyObject *args, PyObject *kwds)
         return 0;
     }
 
-    new_format = surf->format;
     stride0 = new_array->strides[0];
     stride1 = new_array->strides[1];
     pixels = new_array->pixels;
 
-    black = SDL_MapRGBA(format, 0, 0, 0, 255);
-    white = SDL_MapRGBA(format, 255, 255, 255, 255);
+    black = PG_MapRGBA(format, palette, 0, 0, 0, 255);
+    white = PG_MapRGBA(format, palette, 255, 255, 255, 255);
 
     Py_BEGIN_ALLOW_THREADS;
     if (!dim1) {
@@ -855,9 +883,9 @@ _compare(pgPixelArrayObject *array, PyObject *args, PyObject *kwds)
                     pixel_p = byte_p;
                     other_pixel_p = other_byte_p;
                     if (distance != 0.0) {
-                        GET_PIXELVALS_1(r1, g1, b1, a1, pixel_p, new_format);
+                        GET_PIXELVALS_1(r1, g1, b1, a1, pixel_p, palette);
                         GET_PIXELVALS_1(r2, g2, b2, a2, other_pixel_p,
-                                        other_format);
+                                        other_palette);
                         if (COLOR_DIFF_RGB(wr, wg, wb, r1, g1, b1, r2, g2,
                                            b2) <= distance) {
                             *pixel_p = (Uint8)white;
@@ -893,9 +921,9 @@ _compare(pgPixelArrayObject *array, PyObject *args, PyObject *kwds)
                     other_pixel_p = (Uint16 *)other_byte_p;
                     if (distance != 0.0) {
                         GET_PIXELVALS(r1, g1, b1, a1, (Uint32)*pixel_p, format,
-                                      ppa);
+                                      palette, ppa);
                         GET_PIXELVALS(r2, g2, b2, a2, (Uint32)*other_pixel_p,
-                                      other_format, other_ppa);
+                                      other_format, other_palette, other_ppa);
                         if (COLOR_DIFF_RGB(wr, wg, wb, r1, g1, b1, r2, g2,
                                            b2) <= distance) {
                             *pixel_p = (Uint16)white;
@@ -995,9 +1023,10 @@ _compare(pgPixelArrayObject *array, PyObject *args, PyObject *kwds)
                     pixel_p = (Uint32 *)byte_p;
                     other_pixel_p = (Uint32 *)other_byte_p;
                     if (distance != 0.0) {
-                        GET_PIXELVALS(r1, g1, b1, a1, *pixel_p, format, ppa);
+                        GET_PIXELVALS(r1, g1, b1, a1, *pixel_p, format,
+                                      palette, ppa);
                         GET_PIXELVALS(r2, g2, b2, a2, *other_pixel_p,
-                                      other_format, other_ppa);
+                                      other_format, other_palette, other_ppa);
                         if (COLOR_DIFF_RGB(wr, wg, wb, r1, g1, b1, r2, g2,
                                            b2) <= distance) {
                             *pixel_p = white;
@@ -1060,8 +1089,7 @@ _close_array(pgPixelArrayObject *array, PyObject *args)
 static PyObject *
 _enter_context(pgPixelArrayObject *array, PyObject *args)
 {
-    Py_INCREF(array);
-    return (PyObject *)array;
+    return Py_NewRef(array);
 }
 
 static PyObject *

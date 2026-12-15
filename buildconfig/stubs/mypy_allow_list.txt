@@ -20,10 +20,14 @@ pygame\.__briefcase.*
 # don't look for stubs for these private modules either
 pygame\.ftfont
 pygame\.imageext
-pygame\.macosx
 pygame\.newbuffer
 pygame\.pkgdata
 pygame\.pypm
 pygame\._sdl2\.mixer
 pygame\.sysfont.*
 pygame\.docs.*
+
+# Remove me when we're checking stubs for SDL3!
+pygame\._audio
+pygame\._sdl3_mixer
+pygame\._render

@@ -1,12 +1,11 @@
-# pygame-ce build process: config.py setup.py
-/Setup
+# pygame-ce build process
 *.pyc
-/build/
 /.mesonpy-*
 
 # Windows prebuilt external libraries
 /prebuilt-x??
 /prebuilt_downloads
+/pygame_win_deps_*
 
 # macOS generated files
 .DS_Store
@@ -32,11 +31,17 @@
 # mypy
 .mypy_cache/
 
+# Ruff
+.ruff_cache
+
+# Meson subprojects
+subprojects/*
+!subprojects/*.wrap
+
 # Other
 envdev*
 .virtualenv*
 *venv*
-buildconfig/manylinux-build/wheelhouse/
 anenv
 dist
 .vagrant
@@ -49,4 +54,5 @@ buildconfig/win_dll_dirs.json
 # cython generated files
 src_c/_sdl2/*.c
 !/src_c/_sdl2/touch.c
+!/src_c/_sdl2/controller.c
 src_c/pypm.c

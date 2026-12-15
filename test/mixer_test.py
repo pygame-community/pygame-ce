@@ -1,14 +1,17 @@
-import sys
+import copy
+import io
 import os
-import unittest
-import time
 import pathlib
 import platform
-
-from pygame.tests.test_utils import example_path, prompt, question
+import sys
+import time
+import unittest
+import wave
+from tempfile import TemporaryDirectory
 
 import pygame
 from pygame import mixer
+from pygame.tests.test_utils import example_path, prompt, question
 
 IS_PYPY = "PyPy" == platform.python_implementation()
 
@@ -278,20 +281,12 @@ class MixerModuleTest(unittest.TestCase):
         import shutil
 
         ep = example_path("data")
-        temp_file = os.path.join(ep, "你好.wav")
-        org_file = os.path.join(ep, "house_lo.wav")
-        shutil.copy(org_file, temp_file)
-        try:
-            with open(temp_file, "rb") as f:
-                pass
-        except OSError:
-            raise unittest.SkipTest("the path cannot be opened")
-
-        try:
+        with TemporaryDirectory() as tmpdir:
+            temp_file = os.path.join(tmpdir, "你好.wav")
+            org_file = os.path.join(ep, "house_lo.wav")
+            shutil.copy(org_file, temp_file)
             sound = mixer.Sound(temp_file)
             del sound
-        finally:
-            os.remove(temp_file)
 
     @unittest.skipIf(
         os.environ.get("SDL_AUDIODRIVER") == "disk",
@@ -300,15 +295,15 @@ class MixerModuleTest(unittest.TestCase):
     def test_array_keyword(self):
         try:
             from numpy import (
-                array,
                 arange,
-                zeros,
+                array,
                 int8,
-                uint8,
                 int16,
-                uint16,
                 int32,
+                uint8,
+                uint16,
                 uint32,
+                zeros,
             )
         except ImportError:
             self.skipTest("requires numpy")
@@ -369,7 +364,7 @@ class MixerModuleTest(unittest.TestCase):
                     mixer.quit()
 
     def _test_array_argument(self, format, a, test_pass):
-        from numpy import array, all as all_
+        from numpy import all as all_, array
 
         try:
             snd = mixer.Sound(array=a)
@@ -1080,6 +1075,31 @@ class SoundTypeTest(unittest.TestCase):
             FileNotFoundError, mixer.Sound, pathlib.Path("/aWH8ryIyWt5BL7xf327e")
         )  # this path should not exist on any system really
 
+    def test_sound__zero_length_wav(self):
+        """Ensure a WAV with no frames loads and frees without crashing.
+
+        Regression test for https://github.com/pygame-community/pygame-ce/issues/4028
+        """
+        # SDL_mixer 2.8.0 to 2.8.2 double free zero-length converted chunks,
+        # which aborts the whole test run (libsdl-org/SDL_mixer#911)
+        if (2, 8, 0) <= mixer.get_sdl_mixer_version(linked=True) <= (2, 8, 2):
+            self.skipTest("SDL_mixer 2.8.0-2.8.2 double free zero-length sounds")
+
+        frequency = mixer.get_init()[0]
+        data = io.BytesIO()
+        with wave.open(data, "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            # differ from the mixer frequency, so SDL_mixer converts it
+            w.setframerate(frequency // 2 if frequency > 11025 else frequency * 2)
+            w.writeframes(b"")
+
+        for _ in range(2):
+            sound = mixer.Sound(file=io.BytesIO(data.getvalue()))
+            self.assertEqual(sound.get_length(), 0)
+            self.assertEqual(sound.get_raw(), b"")
+            del sound  # double freed here before the fix
+
     def todo_test_sound__from_buffer(self):
         """Ensure Sound() creation with a buffer works."""
         self.fail()
@@ -1105,7 +1125,7 @@ class SoundTypeTest(unittest.TestCase):
     def test_samples_address(self):
         """Test the _samples_address getter."""
         try:
-            from ctypes import pythonapi, c_void_p, py_object
+            from ctypes import c_void_p, py_object, pythonapi
 
             Bytes_FromString = pythonapi.PyBytes_FromString
 
@@ -1330,6 +1350,114 @@ class SoundTypeTest(unittest.TestCase):
         incorrect = IncorrectSuclass()
 
         self.assertRaises(RuntimeError, incorrect.get_volume)
+
+    def test_snd_copy(self):
+        class SubSound(mixer.Sound):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+
+        mixer.init()
+
+        filenames = [
+            "house_lo.ogg",
+            "house_lo.wav",
+            "house_lo.flac",
+            "house_lo.opus",
+            "surfonasinewave.xm",
+        ]
+        old_volumes = [0.1, 0.2, 0.5, 0.7, 1.0]
+        new_volumes = [0.2, 0.3, 0.7, 1.0, 0.1]
+        if pygame.mixer.get_sdl_mixer_version() >= (2, 6, 0):
+            filenames.append("house_lo.mp3")
+            old_volumes.append(0.9)
+            new_volumes.append(0.5)
+
+        for f, old_vol, new_vol in zip(filenames, old_volumes, new_volumes):
+            filename = example_path(os.path.join("data", f))
+            try:
+                sound = mixer.Sound(file=filename)
+                sound.set_volume(old_vol)
+            except pygame.error:
+                continue
+            sound_copy = sound.copy()
+            self.assertEqual(sound.get_length(), sound_copy.get_length())
+            self.assertEqual(sound.get_num_channels(), sound_copy.get_num_channels())
+            self.assertEqual(sound.get_volume(), sound_copy.get_volume())
+            self.assertEqual(sound.get_raw(), sound_copy.get_raw())
+
+            sound.set_volume(new_vol)
+            self.assertNotEqual(sound.get_volume(), sound_copy.get_volume())
+
+            del sound
+
+            # Test on the copy for playable sounds
+            channel = sound_copy.play()
+            if channel is None:
+                continue
+            self.assertTrue(channel.get_busy())
+            sound_copy.stop()
+            self.assertFalse(channel.get_busy())
+            sound_copy.play()
+            self.assertEqual(sound_copy.get_num_channels(), 1)
+
+        # Test __copy__
+        for f, old_vol, new_vol in zip(filenames, old_volumes, new_volumes):
+            filename = example_path(os.path.join("data", f))
+            try:
+                sound = mixer.Sound(file=filename)
+                sound.set_volume(old_vol)
+            except pygame.error:
+                continue
+            sound_copy = copy.copy(sound)
+            self.assertEqual(sound.get_length(), sound_copy.get_length())
+            self.assertEqual(sound.get_num_channels(), sound_copy.get_num_channels())
+            self.assertEqual(sound.get_volume(), sound_copy.get_volume())
+            self.assertEqual(sound.get_raw(), sound_copy.get_raw())
+
+            sound.set_volume(new_vol)
+            self.assertNotEqual(sound.get_volume(), sound_copy.get_volume())
+
+            del sound
+
+            # Test on the copy for playable sounds
+            channel = sound_copy.play()
+            if channel is None:
+                continue
+            self.assertTrue(channel.get_busy())
+            sound_copy.stop()
+            self.assertFalse(channel.get_busy())
+            sound_copy.play()
+            self.assertEqual(sound_copy.get_num_channels(), 1)
+
+        # Test copying a subclass of Sound
+        for f, old_vol, new_vol in zip(filenames, old_volumes, new_volumes):
+            filename = example_path(os.path.join("data", f))
+            try:
+                sound = SubSound(file=filename)
+                sound.set_volume(old_vol)
+            except pygame.error:
+                continue
+            sound_copy = sound.copy()
+            self.assertIsInstance(sound_copy, SubSound)
+            self.assertEqual(sound.get_length(), sound_copy.get_length())
+            self.assertEqual(sound.get_num_channels(), sound_copy.get_num_channels())
+            self.assertEqual(sound.get_volume(), sound_copy.get_volume())
+            self.assertEqual(sound.get_raw(), sound_copy.get_raw())
+
+            sound.set_volume(new_vol)
+            self.assertNotEqual(sound.get_volume(), sound_copy.get_volume())
+
+            del sound
+
+            # Test on the copy for playable sounds
+            channel = sound_copy.play()
+            if channel is None:
+                continue
+            self.assertTrue(channel.get_busy())
+            sound_copy.stop()
+            self.assertFalse(channel.get_busy())
+            sound_copy.play()
+            self.assertEqual(sound_copy.get_num_channels(), 1)
 
 
 ##################################### MAIN #####################################

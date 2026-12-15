@@ -118,16 +118,14 @@ fetch_object_methods(pgRWHelper *helper, PyObject *obj)
 
     if (PyObject_HasAttrString(obj, "read")) {
         helper->read = PyObject_GetAttrString(obj, "read");
-        if (helper->read && !PyCallable_Check(helper->read)) {
-            Py_DECREF(helper->read);
-            helper->read = NULL;
+        if (!PyCallable_Check(helper->read)) {
+            Py_CLEAR(helper->read);
         }
     }
     if (PyObject_HasAttrString(obj, "write")) {
         helper->write = PyObject_GetAttrString(obj, "write");
-        if (helper->write && !PyCallable_Check(helper->write)) {
-            Py_DECREF(helper->write);
-            helper->write = NULL;
+        if (!PyCallable_Check(helper->write)) {
+            Py_CLEAR(helper->write);
         }
     }
     if (!helper->read && !helper->write) {
@@ -136,23 +134,20 @@ fetch_object_methods(pgRWHelper *helper, PyObject *obj)
     }
     if (PyObject_HasAttrString(obj, "seek")) {
         helper->seek = PyObject_GetAttrString(obj, "seek");
-        if (helper->seek && !PyCallable_Check(helper->seek)) {
-            Py_DECREF(helper->seek);
-            helper->seek = NULL;
+        if (!PyCallable_Check(helper->seek)) {
+            Py_CLEAR(helper->seek);
         }
     }
     if (PyObject_HasAttrString(obj, "tell")) {
         helper->tell = PyObject_GetAttrString(obj, "tell");
-        if (helper->tell && !PyCallable_Check(helper->tell)) {
-            Py_DECREF(helper->tell);
-            helper->tell = NULL;
+        if (!PyCallable_Check(helper->tell)) {
+            Py_CLEAR(helper->tell);
         }
     }
     if (PyObject_HasAttrString(obj, "close")) {
         helper->close = PyObject_GetAttrString(obj, "close");
-        if (helper->close && !PyCallable_Check(helper->close)) {
-            Py_DECREF(helper->close);
-            helper->close = NULL;
+        if (!PyCallable_Check(helper->close)) {
+            Py_CLEAR(helper->close);
         }
     }
     return 0;
@@ -167,8 +162,7 @@ _trydecode_pathlibobj(PyObject *obj)
     if (!ret) {
         /* A valid object was not passed. But we do not consider it an error */
         PyErr_Clear();
-        Py_INCREF(obj);
-        return obj;
+        return Py_NewRef(obj);
     }
     return ret;
 }
@@ -191,8 +185,9 @@ pg_EncodeString(PyObject *obj, const char *encoding, const char *errors,
     }
 
     ret = _trydecode_pathlibobj(obj);
-    if (!ret)
+    if (!ret) {
         return NULL;
+    }
 
     if (PyUnicode_Check(ret)) {
         oencoded = PyUnicode_AsEncodedString(ret, encoding, errors);
@@ -334,8 +329,9 @@ _pg_rw_size(SDL_RWops *context)
     Sint64 size;
     Sint64 retval = -1;
 
-    if (!helper->seek || !helper->tell)
+    if (!helper->seek || !helper->tell) {
         return retval;
+    }
 
     PyGILState_STATE state = PyGILState_Ensure();
 
@@ -364,8 +360,7 @@ _pg_rw_size(SDL_RWops *context)
         goto end;
     }
 
-    size = PyLong_AsLongLong(tmp);
-    if (size == -1 && PyErr_Occurred() != NULL) {
+    if (PyLong_AsInt64(tmp, &size) == -1) {
         PyErr_Print();
         goto end;
     }
@@ -408,8 +403,9 @@ _pg_rw_write(SDL_RWops *context, const void *ptr, size_t size, size_t num)
     PyObject *result;
     size_t retval;
 
-    if (!helper->write)
+    if (!helper->write) {
         return -1;
+    }
 
     PyGILState_STATE state = PyGILState_Ensure();
 
@@ -497,6 +493,7 @@ pgRWops_FromFileObject(PyObject *obj)
 
 #if SDL_VERSION_ATLEAST(3, 0, 0)
     SDL_IOStreamInterface iface;
+    SDL_INIT_INTERFACE(&iface);
     iface.size = _pg_rw_size;
     iface.seek = _pg_rw_seek;
     iface.read = _pg_rw_read;
@@ -510,24 +507,26 @@ pgRWops_FromFileObject(PyObject *obj)
     rw = SDL_OpenIO(&iface, helper);
     if (rw == NULL) {
         iface.close(helper);
-        PyMem_Free(helper);
         return (SDL_RWops *)RAISE(PyExc_IOError, SDL_GetError());
     }
 
     SDL_PropertiesID props = SDL_GetIOProperties(rw);
     if (!props) {
-        PyMem_Free(helper);
+        iface.close(helper);
         return (SDL_RWops *)RAISE(PyExc_IOError, SDL_GetError());
     }
 
     if (!SDL_SetBooleanProperty(props, "_pygame_is_file_object", 1)) {
-        PyMem_Free(helper);
+        iface.close(helper);
         return (SDL_RWops *)RAISE(PyExc_IOError, SDL_GetError());
     }
 
 #else
     rw = SDL_AllocRW();
     if (rw == NULL) {
+        /* TODO: here member attributes of helper are getting leaked and close
+         * isn't being called. Refactor to use _pg_rw_close logic on helper
+         * here */
         PyMem_Free(helper);
         return (SDL_RWops *)PyErr_NoMemory();
     }
@@ -558,8 +557,9 @@ _pg_rw_seek(SDL_RWops *context, Sint64 offset, int whence)
     PyObject *result;
     Sint64 retval;
 
-    if (!helper->seek || !helper->tell)
+    if (!helper->seek || !helper->tell) {
         return -1;
+    }
 
     PyGILState_STATE state = PyGILState_Ensure();
 
@@ -583,9 +583,10 @@ _pg_rw_seek(SDL_RWops *context, Sint64 offset, int whence)
         goto end;
     }
 
-    retval = PyLong_AsLongLong(result);
-    if (retval == -1 && PyErr_Occurred())
+    if (PyLong_AsInt64(result, &retval) == -1) {
         PyErr_Clear();
+        retval = -1;
+    }
 
     Py_DECREF(result);
 
@@ -610,8 +611,9 @@ _pg_rw_read(SDL_RWops *context, void *ptr, size_t size, size_t maxnum)
     PyObject *result;
     Py_ssize_t retval;
 
-    if (!helper->read)
+    if (!helper->read) {
         return -1;
+    }
 
     PyGILState_STATE state = PyGILState_Ensure();
     result = PyObject_CallFunction(helper->read, "K",
@@ -712,21 +714,25 @@ _rwops_from_pystr(PyObject *obj, char **extptr)
     SDL_ClearError();
 
     PyObject *cwd = NULL, *path = NULL, *isabs = NULL;
-    if (!os_module)
+    if (!os_module) {
         goto simple_case;
+    }
 
     cwd = PyObject_CallMethod(os_module, "getcwd", NULL);
-    if (!cwd)
+    if (!cwd) {
         goto simple_case;
+    }
 
     path = PyObject_GetAttrString(os_module, "path");
-    if (!path)
+    if (!path) {
         goto simple_case;
+    }
 
     isabs = PyObject_CallMethod(path, "isabs", "O", obj);
     Py_DECREF(path);
-    if (!isabs || isabs == Py_True)
+    if (!isabs || isabs == Py_True) {
         goto simple_case;
+    }
 
     PyErr_Format(PyExc_FileNotFoundError,
                  "No file '%S' found in working directory '%S'.", obj, cwd);
@@ -751,19 +757,22 @@ pgRWops_FromObject(PyObject *obj, char **extptr)
     int retry = 0;
 again:
     rw = _rwops_from_pystr(obj, extptr);
-    if (retry)
+    if (retry) {
         Py_XDECREF(obj);
+    }
     if (!rw) {
-        if (PyErr_Occurred())
+        if (PyErr_Occurred()) {
             return NULL;
+        }
     }
     else {
         return rw;
     }
 
 fail:
-    if (retry)
+    if (retry) {
         return RAISE(PyExc_RuntimeError, "can't access resource on platform");
+    }
 
     retry = 1;
     PyObject *name = PyObject_GetAttrString(obj, "name");
@@ -776,8 +785,9 @@ fail:
 #else
     SDL_RWops *rw = _rwops_from_pystr(obj, extptr);
     if (!rw) {
-        if (PyErr_Occurred())
+        if (PyErr_Occurred()) {
             return NULL;
+        }
     }
     else {
         return rw;
@@ -868,8 +878,9 @@ MODINIT_DEFINE(rwobject)
 
     /* import os, don't sweat if it errors, it will be checked before use */
     os_module = PyImport_ImportModule("os");
-    if (os_module == NULL)
+    if (os_module == NULL) {
         PyErr_Clear();
+    }
 
     return module;
 }

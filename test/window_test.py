@@ -1,8 +1,8 @@
-import unittest
-import pygame
 import os
 import platform
+import unittest
 
+import pygame
 from pygame import Window
 from pygame.version import SDL
 
@@ -10,6 +10,10 @@ pygame.init()
 
 
 IS_PYPY = "PyPy" == platform.python_implementation()
+
+pygame.display.init()
+is_wayland = pygame.display.get_driver() == "wayland"
+pygame.display.quit()
 
 
 class WindowTypeTest(unittest.TestCase):
@@ -38,11 +42,10 @@ class WindowTypeTest(unittest.TestCase):
         self.win.grab_mouse = False
         self.assertFalse(self.win.grab_mouse)
 
-        if SDL >= (2, 0, 16):
-            self.win.grab_keyboard = True
-            self.assertTrue(self.win.grab_keyboard)
-            self.win.grab_keyboard = False
-            self.assertFalse(self.win.grab_keyboard)
+        self.win.grab_keyboard = True
+        self.assertTrue(self.win.grab_keyboard)
+        self.win.grab_keyboard = False
+        self.assertFalse(self.win.grab_keyboard)
 
     def test_mouse_keyboard_grabbed(self):
         self.assertIsInstance(getattr(self.win, "mouse_grabbed"), bool)
@@ -87,10 +90,6 @@ class WindowTypeTest(unittest.TestCase):
         self.win.borderless = False
         self.assertFalse(self.win.borderless)
 
-    @unittest.skipIf(
-        SDL < (2, 0, 16),
-        "requires SDL 2.0.16+",
-    )
     def test_always_on_top(self):
         self.bool_attr_test("always_on_top")
 
@@ -98,10 +97,7 @@ class WindowTypeTest(unittest.TestCase):
         os.environ.get("SDL_VIDEODRIVER") == pygame.NULL_VIDEODRIVER,
         "requires the SDL_VIDEODRIVER to be a non-null value",
     )
-    @unittest.skipIf(
-        SDL < (2, 0, 16),
-        "requires SDL 2.0.16+",
-    )
+    @unittest.skipIf(is_wayland, "not supported on wayland")
     def test_always_on_top_set(self):
         self.win.always_on_top = True
         self.assertTrue(self.win.always_on_top)
@@ -109,8 +105,8 @@ class WindowTypeTest(unittest.TestCase):
         self.assertFalse(self.win.always_on_top)
 
     @unittest.skipIf(
-        SDL < (2, 0, 18),
-        "requires SDL 2.0.18+",
+        os.environ.get("SDL_VIDEODRIVER") == pygame.NULL_VIDEODRIVER,
+        "requires SDL_VIDEODRIVER to be a non-null value",
     )
     def test_mouse_rect(self):
         self.win.mouse_rect = None
@@ -149,9 +145,11 @@ class WindowTypeTest(unittest.TestCase):
 
         self.win.size = (640, 480)
 
+    @unittest.skipIf(is_wayland, "not supported on wayland")
     def test_position(self):
-        self.win.position = (12, 34)
-        self.assertTupleEqual(self.win.position, (12, 34))
+        new_pos = (self.win.position[0] + 20, self.win.position[1] + 10)
+        self.win.position = new_pos
+        self.assertTupleEqual(self.win.position, new_pos)
 
         self.win.position = pygame.WINDOWPOS_CENTERED
 
@@ -159,8 +157,8 @@ class WindowTypeTest(unittest.TestCase):
         self.assertRaises(TypeError, lambda: setattr(self.win, "position", 123))
 
         # test set position when init
-        win = Window(position=(20, 48))
-        self.assertTupleEqual((20, 48), win.position)
+        win = Window(position=new_pos)
+        self.assertTupleEqual(new_pos, win.position)
         win.destroy()
 
         self.assertRaises(TypeError, lambda: Window(position=123))
@@ -236,13 +234,10 @@ class WindowTypeTest(unittest.TestCase):
         )
 
         # minimum size should be able to equal to maximum size
-        # This test fails in SDL <= 2.0.12
-        # have been fixed after SDL 2.0.18
-        if SDL >= (2, 0, 18):
-            self.win.minimum_size = (60, 60)
-            self.win.maximum_size = (60, 60)
-            self.assertTupleEqual(self.win.maximum_size, (60, 60))
-            self.assertTupleEqual(self.win.minimum_size, (60, 60))
+        self.win.minimum_size = (60, 60)
+        self.win.maximum_size = (60, 60)
+        self.assertTupleEqual(self.win.maximum_size, (60, 60))
+        self.assertTupleEqual(self.win.minimum_size, (60, 60))
 
     def test_opacity(self):
         # Setting is not supported at all with SDL_VIDEODRIVER = pygame.NULL_VIDEODRIVER,
@@ -254,6 +249,7 @@ class WindowTypeTest(unittest.TestCase):
         os.environ.get("SDL_VIDEODRIVER") == pygame.NULL_VIDEODRIVER,
         "requires the SDL_VIDEODRIVER to be a non-null value",
     )
+    @unittest.skipIf(is_wayland, "not supported on wayland")
     def test_opacity_set(self):
         self.win.opacity = 0.5
         self.assertEqual(self.win.opacity, 0.5)
@@ -280,10 +276,9 @@ class WindowTypeTest(unittest.TestCase):
         win.destroy()
 
         # test always_on_top
-        if SDL >= (2, 0, 16):
-            win = Window(always_on_top=True)
-            self.assertTrue(win.always_on_top)
-            win.destroy()
+        win = Window(always_on_top=True)
+        self.assertTrue(win.always_on_top)
+        win.destroy()
 
         # test resizable
         win = Window(resizable=True)
@@ -323,13 +318,13 @@ class WindowTypeTest(unittest.TestCase):
         pygame.init()
 
     def test_from_display_module(self):
-        pygame.display.set_mode((640, 480))
+        surf = pygame.display.set_mode((640, 480))
 
         win1 = Window.from_display_module()
         win2 = Window.from_display_module()
 
         self.assertIs(win1, win2)
-        self.assertFalse(win1.opengl)
+        self.assertIs(win1.get_surface(), surf)
 
         pygame.display.quit()
         pygame.init()
@@ -427,10 +422,6 @@ class WindowTypeTest(unittest.TestCase):
         self.assertIsInstance(window, WindowSubclass)
         self.assertEqual(window.size, (200, 200))
 
-    @unittest.skipIf(
-        SDL < (2, 0, 16),
-        "requires SDL 2.0.16+",
-    )
     def test_window_flash(self):
         window = pygame.Window()
 
@@ -457,6 +448,10 @@ class WindowTypeTest(unittest.TestCase):
     def test_window_focused(self):
         window = pygame.Window()
         self.assertIsInstance(window.focused, bool)
+
+    def test_handle(self):
+        window = pygame.Window()
+        self.assertIsInstance(window.handle, int)
 
     def tearDown(self):
         self.win.destroy()

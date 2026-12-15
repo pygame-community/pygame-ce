@@ -25,6 +25,11 @@
  */
 #define PYGAMEAPI_EVENT_INTERNAL
 
+/* We include SDL_gesture.h in _pygame.h. That header defines the
+ * implementation when this macro is set. So this macro needs to be set in only
+ * one source file (and not any header) and we set it here because its API is
+ * used here */
+#define SDL_GESTURE_IMPLEMENTATION 1
 #include "pygame.h"
 
 #include "pgcompat.h"
@@ -131,6 +136,11 @@ static char released_mouse_buttons[5] = {0};
     }
 #endif /* not on emscripten */
 
+static Uint32
+_pg_pgevent_proxify(Uint32 type);
+static Uint32
+_pg_pgevent_deproxify(Uint32 type);
+
 #if SDL_VERSION_ATLEAST(3, 0, 0)
 static Uint32
 _pg_repeat_callback(void *param, SDL_TimerID timerID, Uint32 interval)
@@ -147,7 +157,7 @@ _pg_repeat_callback(Uint32 interval, void *param)
     int repeat_interval_copy = pg_key_repeat_interval;
     PG_UNLOCK_EVFILTER_MUTEX
 
-    repeat_event_copy.type = PGE_KEYREPEAT;
+    repeat_event_copy.type = SDL_KEYDOWN;
 #if SDL_VERSION_ATLEAST(3, 0, 0)
     repeat_event_copy.key.down = true;
     repeat_event_copy.key.repeat = true;
@@ -155,7 +165,13 @@ _pg_repeat_callback(Uint32 interval, void *param)
     repeat_event_copy.key.state = SDL_PRESSED;
     repeat_event_copy.key.repeat = 1;
 #endif
-    SDL_PushEvent(&repeat_event_copy);
+    /* Use SDL_PeepEvents and not SDL_PushEvent because we don't want
+     * this to go through our event filter.
+     * Because this doesn't go through our filter we have to check event
+     * blocking beforehand. */
+    if (PG_EventEnabled(_pg_pgevent_proxify(repeat_event_copy.type))) {
+        SDL_PeepEvents(&repeat_event_copy, 1, SDL_ADDEVENT, 0, 0);
+    }
     return repeat_interval_copy;
 }
 
@@ -188,8 +204,9 @@ _pg_unicode_from_event(SDL_Event *event)
     if (event->key.keysym.mod & KMOD_CTRL) {
 #endif
         /* Control Key held, send control-key related unicode. */
-        if (key >= SDLK_a && key <= SDLK_z)
+        if (key >= SDLK_a && key <= SDLK_z) {
             return key - SDLK_a + 1;
+        }
         else {
             switch (key) {
                 case SDLK_2:
@@ -216,8 +233,9 @@ _pg_unicode_from_event(SDL_Event *event)
         }
     }
     if (key < 128) {
-        if (capitalize && key >= SDLK_a && key <= SDLK_z)
+        if (capitalize && key >= SDLK_a && key <= SDLK_z) {
             return key + 'A' - 'a';
+        }
         return key;
     }
 
@@ -281,11 +299,28 @@ _pg_strip_utf8(const char *str, char *ret)
     }
 }
 
+/* Go over our cache, deleting entries with the same scancode */
+static void
+_pg_del_event_unicode(SDL_Event *event)
+{
+    for (int i = 0; i < MAX_SCAN_UNICODE; i++) {
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+        if (scanunicode[i].key == event->key.scancode)
+#else
+        if (scanunicode[i].key == event->key.keysym.scancode)
+#endif
+        {
+            /* Mark as free real estate for other events to occupy */
+            scanunicode[i].key = 0;
+        }
+    }
+}
+
 static int
 _pg_put_event_unicode(SDL_Event *event, const char *uni)
 {
-    int i;
-    for (i = 0; i < MAX_SCAN_UNICODE; i++) {
+    _pg_del_event_unicode(event);
+    for (int i = 0; i < MAX_SCAN_UNICODE; i++) {
         if (!scanunicode[i].key) {
 #if SDL_VERSION_ATLEAST(3, 0, 0)
             scanunicode[i].key = event->key.scancode;
@@ -302,17 +337,14 @@ _pg_put_event_unicode(SDL_Event *event, const char *uni)
 static PyObject *
 _pg_get_event_unicode(SDL_Event *event)
 {
-    /* We only deal with one byte here, but still declare an array to silence
-     * compiler warnings. The other 3 bytes are unused */
-    char c[4];
-    int i;
-    for (i = 0; i < MAX_SCAN_UNICODE; i++) {
+    for (int i = 0; i < MAX_SCAN_UNICODE; i++) {
 #if SDL_VERSION_ATLEAST(3, 0, 0)
         if (scanunicode[i].key == event->key.scancode) {
 #else
         if (scanunicode[i].key == event->key.keysym.scancode) {
 #endif
-            if (event->type == SDL_KEYUP) {
+            if (event->type == SDL_KEYUP ||
+                PG_EventEnabled(_pg_pgevent_proxify(SDL_KEYUP)) == SDL_FALSE) {
                 /* mark the position as free real estate for other
                  * events to occupy. */
                 scanunicode[i].key = 0;
@@ -321,11 +353,10 @@ _pg_get_event_unicode(SDL_Event *event)
         }
     }
     /* fallback to function that determines unicode from the event.
-     * We try to get the unicode attribute, and store it in memory*/
-    *c = _pg_unicode_from_event(event);
-    if (_pg_put_event_unicode(event, c))
-        return _pg_get_event_unicode(event);
-    return PyUnicode_FromString("");
+     * We don't need to store this in our cache because this is entirely
+     * determined from the event fields, and therefore needs no other info. */
+    char fallback[] = {_pg_unicode_from_event(event), '\0'};
+    return PyUnicode_FromString(fallback);
 }
 
 #define _PG_HANDLE_PROXIFY(name) \
@@ -375,10 +406,8 @@ _pg_pgevent_proxify_helper(Uint32 type, Uint8 proxify)
         _PG_HANDLE_PROXIFY(CONTROLLERTOUCHPADMOTION);
         _PG_HANDLE_PROXIFY(CONTROLLERTOUCHPADUP);
         _PG_HANDLE_PROXIFY(CONTROLLERSENSORUPDATE);
-#if !SDL_VERSION_ATLEAST(3, 0, 0)
         _PG_HANDLE_PROXIFY(DOLLARGESTURE);
         _PG_HANDLE_PROXIFY(DOLLARRECORD);
-#endif
         _PG_HANDLE_PROXIFY(DROPFILE);
         _PG_HANDLE_PROXIFY(DROPTEXT);
         _PG_HANDLE_PROXIFY(DROPBEGIN);
@@ -401,9 +430,7 @@ _pg_pgevent_proxify_helper(Uint32 type, Uint8 proxify)
         _PG_HANDLE_PROXIFY(MOUSEBUTTONDOWN);
         _PG_HANDLE_PROXIFY(MOUSEBUTTONUP);
         _PG_HANDLE_PROXIFY(MOUSEWHEEL);
-#if !SDL_VERSION_ATLEAST(3, 0, 0)
         _PG_HANDLE_PROXIFY(MULTIGESTURE);
-#endif
         _PG_HANDLE_PROXIFY(NOEVENT);
         _PG_HANDLE_PROXIFY(QUIT);
         _PG_HANDLE_PROXIFY(RENDER_TARGETS_RESET);
@@ -450,19 +477,49 @@ _pg_pgevent_deproxify(Uint32 type)
     return _pg_pgevent_proxify_helper(type, 0);
 }
 
-#if !SDL_VERSION_ATLEAST(3, 0, 0)
-/* We don't need to do window event translation because in SDL3 each window
- * event is its own thing anyways */
-static int
-_pg_translate_windowevent(void *_, SDL_Event *event)
+/* Get type of an event, handling WINDOWEVENT translation on SDL2.
+ * On SDL3 this function is trivial */
+static Uint32
+_pg_pgevent_type(SDL_Event *event)
 {
+#if !SDL_VERSION_ATLEAST(3, 0, 0)
     if (event->type == SDL_WINDOWEVENT) {
-        event->type = PGE_WINDOWSHOWN + event->window.event - 1;
-        return PG_EventEnabled(_pg_pgevent_proxify(event->type));
+        return PGE_WINDOWSHOWN + event->window.event - 1;
+    }
+#endif
+    return event->type;
+}
+
+/* Handle blocking of pseudo-blocked events.
+ * Currently this only includes WINDOWEVENT, but can be expanded in the
+ * future.
+ */
+static bool
+_pg_event_psuedo_block(SDL_Event *event)
+{
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    if (event->type >= SDL_EVENT_WINDOW_FIRST &&
+        event->type <= SDL_EVENT_WINDOW_LAST) {
+#else
+    if (event->type == SDL_WINDOWEVENT) {
+#endif
+        return true;
+    }
+    return false;
+}
+
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+static bool SDLCALL
+#else
+static int SDLCALL
+#endif
+_pg_filter_blocked_events(void *_, SDL_Event *event)
+{
+    if (_pg_event_psuedo_block(event)) {
+        return PG_EventEnabled(_pg_pgevent_proxify(_pg_pgevent_type(event)));
     }
     return 1;
 }
-#endif
 
 #if SDL_VERSION_ATLEAST(3, 0, 0)
 static bool SDLCALL
@@ -559,8 +616,9 @@ pg_event_filter(void *_, SDL_Event *event)
     }
 
     else if (event->type == SDL_KEYDOWN) {
-        if (event->key.repeat)
+        if (event->key.repeat) {
             return 0;
+        }
 
         PG_LOCK_EVFILTER_MUTEX
 #if SDL_VERSION_ATLEAST(3, 0, 0)
@@ -569,8 +627,9 @@ pg_event_filter(void *_, SDL_Event *event)
         pressed_keys[event->key.keysym.scancode] = 1;
 #endif
         if (pg_key_repeat_delay > 0) {
-            if (_pg_repeat_timer)
+            if (_pg_repeat_timer) {
                 SDL_RemoveTimer(_pg_repeat_timer);
+            }
 
             _pg_repeat_event = *event;
             _pg_repeat_timer =
@@ -591,12 +650,12 @@ pg_event_filter(void *_, SDL_Event *event)
         PG_UNLOCK_EVFILTER_MUTEX
     }
 
-    else if (event->type == PGE_KEYREPEAT) {
-        event->type = SDL_KEYDOWN;
-    }
-
     else if (event->type == SDL_KEYUP) {
         PG_LOCK_EVFILTER_MUTEX
+        /* Actual keyup is blocked, so clear unneeded cache if it exists */
+        if (PG_EventEnabled(_pg_pgevent_proxify(SDL_KEYUP)) == SDL_FALSE) {
+            _pg_del_event_unicode(event);
+        }
 #if SDL_VERSION_ATLEAST(3, 0, 0)
         released_keys[event->key.scancode] = 1;
         if (_pg_repeat_timer &&
@@ -622,16 +681,19 @@ pg_event_filter(void *_, SDL_Event *event)
                  event->button.button - 1 < 5) {
             released_mouse_buttons[event->button.button - 1] = 1;
         }
-        if (event->button.button & PGM_BUTTON_KEEP)
+        if (event->button.button & PGM_BUTTON_KEEP) {
             event->button.button ^= PGM_BUTTON_KEEP;
-        else if (event->button.button >= PGM_BUTTON_WHEELUP)
+        }
+        else if (event->button.button >= PGM_BUTTON_WHEELUP) {
             event->button.button += (PGM_BUTTON_X1 - PGM_BUTTON_WHEELUP);
+        }
     }
 
     else if (event->type == SDL_MOUSEWHEEL) {
         // #691 We are not moving wheel!
-        if (!event->wheel.y && !event->wheel.x)
+        if (!event->wheel.y && !event->wheel.x) {
             return 0;
+        }
 
         SDL_GetMouseState(&x, &y);
         /* Generate a MouseButtonDown event and MouseButtonUp for
@@ -680,6 +742,15 @@ pg_event_filter(void *_, SDL_Event *event)
             return RAISE(pgExc_SDLError, SDL_GetError()), 0;
         */
     }
+    /*
+     * Any event that gets blocked here will not be visible to the event
+     * watchers. So things like WINDOWEVENT should never be blocked here.
+     * If the user requests a block on WINDOWEVENTs we are going to handle
+     * it specially and call it a "pseudo-block", where the filtering will
+     * happen in a _pg_filter_blocked_events call. */
+    if (_pg_event_psuedo_block(event)) {
+        return 1;
+    }
     return PG_EventEnabled(_pg_pgevent_proxify(event->type));
 }
 
@@ -713,6 +784,9 @@ static PyObject *
 pgEvent_AutoQuit(PyObject *self, PyObject *_null)
 {
     if (_pg_event_is_init) {
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+        Gesture_Quit();
+#endif
         PG_LOCK_EVFILTER_MUTEX
         if (_pg_repeat_timer) {
             SDL_RemoveTimer(_pg_repeat_timer);
@@ -739,11 +813,17 @@ pgEvent_AutoInit(PyObject *self, PyObject *_null)
         if (!pg_evfilter_mutex) {
             /* Create mutex only if it has not been created already */
             pg_evfilter_mutex = SDL_CreateMutex();
-            if (!pg_evfilter_mutex)
+            if (!pg_evfilter_mutex) {
                 return RAISE(pgExc_SDLError, SDL_GetError());
+            }
         }
 #endif
         SDL_SetEventFilter(pg_event_filter, NULL);
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+        if (Gesture_Init() != 0) {
+            return RAISE(pgExc_SDLError, SDL_GetError());
+        }
+#endif
     }
     _pg_event_is_init = 1;
     Py_RETURN_NONE;
@@ -795,8 +875,7 @@ pg_post_event(Uint32 type, PyObject *dict)
         return SDL_SetError("insufficient memory (internal malloc failed)");
     }
 
-    Py_INCREF(dict);
-    dict_proxy->dict = dict;
+    dict_proxy->dict = Py_NewRef(dict);
     /* initially set to 0 - unlocked state */
     dict_proxy->lock = 0;
     dict_proxy->num_on_queue = 0;
@@ -875,10 +954,8 @@ _pg_name_from_eventtype(int type)
             return "FingerDown";
         case SDL_FINGERUP:
             return "FingerUp";
-#if !SDL_VERSION_ATLEAST(3, 0, 0)
         case SDL_MULTIGESTURE:
             return "MultiGesture";
-#endif
         case SDL_MOUSEWHEEL:
             return "MouseWheel";
         case SDL_TEXTINPUT:
@@ -962,8 +1039,9 @@ _pg_name_from_eventtype(int type)
         case PGE_WINDOWDISPLAYCHANGED:
             return "WindowDisplayChanged";
     }
-    if (type >= PGE_USEREVENT && type < PG_NUMEVENTS)
+    if (type >= PGE_USEREVENT && type < PG_NUMEVENTS) {
         return "UserEvent";
+    }
     return "Unknown";
 }
 
@@ -1041,8 +1119,9 @@ dict_from_event(SDL_Event *event)
     }
 
     dict = PyDict_New();
-    if (!dict)
+    if (!dict) {
         return NULL;
+    }
 
     switch (event->type) {
         case SDL_VIDEORESIZE:
@@ -1079,7 +1158,6 @@ dict_from_event(SDL_Event *event)
                     state = SDL_APPACTIVE;
                     break;
                 default:
-                    assert(event->window.event == SDL_WINDOWEVENT_RESTORED);
                     gain = 1;
                     state = SDL_APPACTIVE;
             }
@@ -1132,6 +1210,7 @@ dict_from_event(SDL_Event *event)
                                                   (int)event->button.y);
             _pg_insobj(dict, "pos", obj);
             _pg_insobj(dict, "button", PyLong_FromLong(event->button.button));
+            _pg_insobj(dict, "clicks", PyLong_FromLong(event->button.clicks));
             _pg_insobj(
                 dict, "touch",
                 PyBool_FromLong((event->button.which == SDL_TOUCH_MOUSEID)));
@@ -1160,14 +1239,18 @@ dict_from_event(SDL_Event *event)
                        PyLong_FromLong(event->jhat.which));
             _pg_insobj(dict, "hat", PyLong_FromLong(event->jhat.hat));
             hx = hy = 0;
-            if (event->jhat.value & SDL_HAT_UP)
+            if (event->jhat.value & SDL_HAT_UP) {
                 hy = 1;
-            else if (event->jhat.value & SDL_HAT_DOWN)
+            }
+            else if (event->jhat.value & SDL_HAT_DOWN) {
                 hy = -1;
-            if (event->jhat.value & SDL_HAT_RIGHT)
+            }
+            if (event->jhat.value & SDL_HAT_RIGHT) {
                 hx = 1;
-            else if (event->jhat.value & SDL_HAT_LEFT)
+            }
+            else if (event->jhat.value & SDL_HAT_LEFT) {
                 hx = -1;
+            }
             _pg_insobj(dict, "value", pg_tuple_couple_from_values_int(hx, hy));
             break;
         case SDL_JOYBUTTONUP:
@@ -1225,11 +1308,29 @@ dict_from_event(SDL_Event *event)
             _pg_insobj(dict, "dx", PyFloat_FromDouble(event->tfinger.dx));
             _pg_insobj(dict, "dy", PyFloat_FromDouble(event->tfinger.dy));
             _pg_insobj(dict, "pressure",
-                       PyFloat_FromDouble(event->tfinger.dy));
+                       PyFloat_FromDouble(event->tfinger.pressure));
             break;
-#if !SDL_VERSION_ATLEAST(3, 0, 0)
         case SDL_MULTIGESTURE:
-            /* https://wiki.libsdl.org/SDL_MultiGestureEvent */
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+            _pg_insobj(dict, "touch_id",
+                       PyLong_FromLongLong(
+                           ((Gesture_MultiGestureEvent *)event)->touchID));
+            _pg_insobj(
+                dict, "x",
+                PyFloat_FromDouble(((Gesture_MultiGestureEvent *)event)->x));
+            _pg_insobj(
+                dict, "y",
+                PyFloat_FromDouble(((Gesture_MultiGestureEvent *)event)->y));
+            _pg_insobj(dict, "rotated",
+                       PyFloat_FromDouble(
+                           ((Gesture_MultiGestureEvent *)event)->dTheta));
+            _pg_insobj(dict, "pinched",
+                       PyFloat_FromDouble(
+                           ((Gesture_MultiGestureEvent *)event)->dDist));
+            _pg_insobj(dict, "num_fingers",
+                       PyLong_FromLong(
+                           ((Gesture_MultiGestureEvent *)event)->numFingers));
+#else
             _pg_insobj(dict, "touch_id",
                        PyLong_FromLongLong(event->mgesture.touchId));
             _pg_insobj(dict, "x", PyFloat_FromDouble(event->mgesture.x));
@@ -1240,17 +1341,13 @@ dict_from_event(SDL_Event *event)
                        PyFloat_FromDouble(event->mgesture.dDist));
             _pg_insobj(dict, "num_fingers",
                        PyLong_FromLong(event->mgesture.numFingers));
-            break;
 #endif
+            break;
         case SDL_MOUSEWHEEL:
             /* https://wiki.libsdl.org/SDL_MouseWheelEvent */
-#ifndef NO_SDL_MOUSEWHEEL_FLIPPED
             _pg_insobj(dict, "flipped",
                        PyBool_FromLong(event->wheel.direction ==
                                        SDL_MOUSEWHEEL_FLIPPED));
-#else
-            _pg_insobj(dict, "flipped", PyBool_FromLong(0));
-#endif
             _pg_insobj(dict, "x", PyLong_FromLong((long)event->wheel.x));
             _pg_insobj(dict, "y", PyLong_FromLong((long)event->wheel.y));
 
@@ -1259,24 +1356,24 @@ dict_from_event(SDL_Event *event)
                        PyFloat_FromDouble((double)event->wheel.x));
             _pg_insobj(dict, "precise_y",
                        PyFloat_FromDouble((double)event->wheel.y));
-#elif SDL_VERSION_ATLEAST(2, 0, 18)
+#else
             _pg_insobj(dict, "precise_x",
                        PyFloat_FromDouble((double)event->wheel.preciseX));
             _pg_insobj(dict, "precise_y",
                        PyFloat_FromDouble((double)event->wheel.preciseY));
-
-#else /* ~SDL_VERSION_ATLEAST(2, 0, 18) */
-        /* fallback to regular x and y when SDL version used does not
-         * support precise fields */
-        _pg_insobj(dict, "precise_x",
-                   PyFloat_FromDouble((double)event->wheel.x));
-        _pg_insobj(dict, "precise_y",
-                   PyFloat_FromDouble((double)event->wheel.y));
-
-#endif /* ~SDL_VERSION_ATLEAST(2, 0, 18) */
+#endif
             _pg_insobj(
                 dict, "touch",
                 PyBool_FromLong((event->wheel.which == SDL_TOUCH_MOUSEID)));
+
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+            obj = pg_tuple_couple_from_values_int((int)event->wheel.mouse_x,
+                                                  (int)event->wheel.mouse_y);
+#else
+            obj = pg_tuple_couple_from_values_int((int)event->wheel.mouseX,
+                                                  (int)event->wheel.mouseY);
+#endif
+            _pg_insobj(dict, "pos", obj);
 
             break;
         case SDL_TEXTINPUT:
@@ -1505,8 +1602,7 @@ dict_from_event(SDL_Event *event)
 #endif
         pgWindow = Py_None;
     }
-    Py_INCREF(pgWindow);
-    _pg_insobj(dict, "window", pgWindow);
+    _pg_insobj(dict, "window", Py_NewRef(pgWindow));
     return dict;
 }
 
@@ -1591,9 +1687,9 @@ static PyTypeObject pgEvent_Type;
 #define OFF(x) offsetof(pgEventObject, x)
 
 static PyMemberDef pg_event_members[] = {
-    {"__dict__", T_OBJECT, OFF(dict), READONLY},
-    {"type", T_INT, OFF(type), READONLY},
-    {"dict", T_OBJECT, OFF(dict), READONLY},
+    {"__dict__", T_OBJECT, OFF(dict), READONLY, DOC_EVENT_EVENT_DICT},
+    {"type", T_INT, OFF(type), READONLY, DOC_EVENT_EVENT_TYPE},
+    {"dict", T_OBJECT, OFF(dict), READONLY, DOC_EVENT_EVENT_DICT},
     {NULL} /* Sentinel */
 };
 
@@ -1626,8 +1722,7 @@ pg_event_richcompare(PyObject *o1, PyObject *o2, int opid)
     }
 
 Unimplemented:
-    Py_INCREF(Py_NotImplemented);
-    return Py_NotImplemented;
+    return Py_NewRef(Py_NotImplemented);
 }
 
 static int
@@ -1647,8 +1742,7 @@ pg_event_init(pgEventObject *self, PyObject *args, PyObject *kwargs)
 
     if (!dict) {
         if (kwargs) {
-            dict = kwargs;
-            Py_INCREF(dict);
+            dict = Py_NewRef(kwargs);
         }
         else {
             dict = PyDict_New();
@@ -1706,10 +1800,12 @@ pgEvent_New(SDL_Event *event)
 {
     pgEventObject *e;
     e = PyObject_New(pgEventObject, &pgEvent_Type);
-    if (!e)
+    if (!e) {
         return PyErr_NoMemory();
+    }
 
     if (event) {
+        event->type = _pg_pgevent_type(event);
         e->type = _pg_pgevent_deproxify(event->type);
         e->dict = dict_from_event(event);
     }
@@ -1730,8 +1826,9 @@ static PyObject *
 event_name(PyObject *self, PyObject *arg)
 {
     int type;
-    if (!PyArg_ParseTuple(arg, "i", &type))
+    if (!PyArg_ParseTuple(arg, "i", &type)) {
         return NULL;
+    }
 
     return PyUnicode_FromString(_pg_name_from_eventtype(type));
 }
@@ -1740,8 +1837,9 @@ static PyObject *
 set_grab(PyObject *self, PyObject *arg)
 {
     int doit = PyObject_IsTrue(arg);
-    if (doit == -1)
+    if (doit == -1) {
         return NULL;
+    }
 
     VIDEO_INIT_CHECK();
 
@@ -1753,10 +1851,12 @@ set_grab(PyObject *self, PyObject *arg)
             SDL_SetWindowRelativeMouseMode(win, !PG_CursorVisible());
 #else
             SDL_SetWindowGrab(win, SDL_TRUE);
-            if (PG_CursorVisible() == SDL_DISABLE)
+            if (PG_CursorVisible() == SDL_DISABLE) {
                 SDL_SetRelativeMouseMode(1);
-            else
+            }
+            else {
                 SDL_SetRelativeMouseMode(0);
+            }
 #endif
         }
         else {
@@ -1805,14 +1905,7 @@ _pg_event_pump(int dopump)
         SDL_PumpEvents();
     }
 
-    /* WINDOWEVENT translation needed only on SDL2 */
-#if !SDL_VERSION_ATLEAST(3, 0, 0)
-    /* We need to translate WINDOWEVENTS. But if we do that from the
-     * from event filter, internal SDL stuff that rely on WINDOWEVENT
-     * might break. So after every event pump, we translate events from
-     * here */
-    SDL_FilterEvents(_pg_translate_windowevent, NULL);
-#endif
+    SDL_FilterEvents(_pg_filter_blocked_events, NULL);
 }
 
 static int
@@ -1823,8 +1916,9 @@ _pg_event_wait(SDL_Event *event, int timeout)
      * minor modifications */
     Uint64 finish = 0;
 
-    if (timeout > 0)
+    if (timeout > 0) {
         finish = PG_GetTicks() + timeout;
+    }
 
     while (1) {
         _pg_event_pump(1); /* Use our custom pump here */
@@ -1859,8 +1953,9 @@ pg_event_poll(PyObject *self, PyObject *_null)
     VIDEO_INIT_CHECK();
 
     /* polling is just waiting for 0 timeout */
-    if (!_pg_event_wait(&event, 0))
+    if (!_pg_event_wait(&event, 0)) {
         return pgEvent_New(NULL);
+    }
     return pgEvent_New(&event);
 }
 
@@ -1877,15 +1972,17 @@ pg_event_wait(PyObject *self, PyObject *args, PyObject *kwargs)
         return NULL;
     }
 
-    if (!timeout)
+    if (!timeout) {
         timeout = -1;
+    }
 
     Py_BEGIN_ALLOW_THREADS;
     status = _pg_event_wait(&event, timeout);
     Py_END_ALLOW_THREADS;
 
-    if (!status)
+    if (!status) {
         return pgEvent_New(NULL);
+    }
     return pgEvent_New(&event);
 }
 
@@ -1912,21 +2009,23 @@ _pg_eventtype_as_seq(PyObject *obj, Py_ssize_t *len)
     if (PySequence_Check(obj)) {
         *len = PySequence_Size(obj);
         /* The returned object gets decref'd later, so incref now */
-        Py_INCREF(obj);
-        return obj;
+        return Py_NewRef(obj);
     }
-    else if (PyLong_Check(obj))
+    else if (PyLong_Check(obj)) {
         return Py_BuildValue("(O)", obj);
-    else
+    }
+    else {
         return RAISE(PyExc_TypeError,
                      "event type must be numeric or a sequence");
+    }
 }
 
 static void
 _pg_flush_events(Uint32 type)
 {
-    if (type == MAX_UINT32)
+    if (type == MAX_UINT32) {
         SDL_FlushEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);
+    }
     else {
         SDL_FlushEvent(type);
         SDL_FlushEvent(_pg_pgevent_proxify(type));
@@ -1944,8 +2043,9 @@ pg_event_clear(PyObject *self, PyObject *args, PyObject *kwargs)
     static char *kwids[] = {"eventtype", "pump", NULL};
 
     if (!PyArg_ParseTupleAndKeywords(args, kwargs, "|Op", kwids, &obj,
-                                     &dopump))
+                                     &dopump)) {
         return NULL;
+    }
 
     VIDEO_INIT_CHECK();
     _pg_event_pump(dopump);
@@ -1955,8 +2055,9 @@ pg_event_clear(PyObject *self, PyObject *args, PyObject *kwargs)
     }
     else {
         seq = _pg_eventtype_as_seq(obj, &len);
-        if (!seq) /* error aldready set */
+        if (!seq) { /* error aldready set */
             return NULL;
+        }
 
         for (loop = 0; loop < len; loop++) {
             type = _pg_eventtype_from_seq(seq, loop);
@@ -1976,8 +2077,9 @@ _pg_event_append_to_list(PyObject *list, SDL_Event *event)
 {
     /* The caller of this function must handle decref of list on error */
     PyObject *e = pgEvent_New(event);
-    if (!e) /* Exception already set. */
+    if (!e) { /* Exception already set. */
         return 0;
+    }
 
     if (PyList_Append(list, e)) {
         Py_DECREF(e);
@@ -2026,8 +2128,9 @@ _pg_get_all_events_except(PyObject *obj)
     SDL_Event eventbuf[PG_GET_LIST_LEN];
 
     filtered_events = malloc(sizeof(SDL_Event) * filtered_events_len);
-    if (!filtered_events)
+    if (!filtered_events) {
         return PyErr_NoMemory();
+    }
 
     list = PyList_New(0);
     if (!list) {
@@ -2036,13 +2139,15 @@ _pg_get_all_events_except(PyObject *obj)
     }
 
     seq = _pg_eventtype_as_seq(obj, &len);
-    if (!seq)
+    if (!seq) {
         goto error;
+    }
 
     for (loop = 0; loop < len; loop++) {
         type = _pg_eventtype_from_seq(seq, loop);
-        if (type == -1)
+        if (type == -1) {
             goto error;
+        }
 
         do {
             ret = PG_PEEP_EVENT(&event, 1, SDL_GETEVENT, type);
@@ -2102,8 +2207,9 @@ _pg_get_all_events_except(PyObject *obj)
         }
 
         for (loop = 0; loop < len; loop++) {
-            if (!_pg_event_append_to_list(list, &eventbuf[loop]))
+            if (!_pg_event_append_to_list(list, &eventbuf[loop])) {
                 goto error;
+            }
         }
     } while (len == PG_GET_LIST_LEN);
 
@@ -2129,8 +2235,9 @@ _pg_get_all_events(void)
     int loop, len = PG_GET_LIST_LEN;
 
     list = PyList_New(0);
-    if (!list)
+    if (!list) {
         return PyErr_NoMemory();
+    }
 
     while (len == PG_GET_LIST_LEN) {
         len = PG_PEEP_EVENT_ALL(eventbuf, PG_GET_LIST_LEN, SDL_GETEVENT);
@@ -2140,8 +2247,9 @@ _pg_get_all_events(void)
         }
 
         for (loop = 0; loop < len; loop++) {
-            if (!_pg_event_append_to_list(list, &eventbuf[loop]))
+            if (!_pg_event_append_to_list(list, &eventbuf[loop])) {
                 goto error;
+            }
         }
     }
     return list;
@@ -2160,17 +2268,20 @@ _pg_get_seq_events(PyObject *obj)
     PyObject *seq, *list;
 
     list = PyList_New(0);
-    if (!list)
+    if (!list) {
         return PyErr_NoMemory();
+    }
 
     seq = _pg_eventtype_as_seq(obj, &len);
-    if (!seq)
+    if (!seq) {
         goto error;
+    }
 
     for (loop = 0; loop < len; loop++) {
         type = _pg_eventtype_from_seq(seq, loop);
-        if (type == -1)
+        if (type == -1) {
             goto error;
+        }
 
         do {
             ret = PG_PEEP_EVENT(&event, 1, SDL_GETEVENT, type);
@@ -2179,8 +2290,9 @@ _pg_get_seq_events(PyObject *obj)
                 goto error;
             }
             else if (ret > 0) {
-                if (!_pg_event_append_to_list(list, &event))
+                if (!_pg_event_append_to_list(list, &event)) {
                     goto error;
+                }
             }
         } while (ret);
         do {
@@ -2191,8 +2303,9 @@ _pg_get_seq_events(PyObject *obj)
                 goto error;
             }
             else if (ret > 0) {
-                if (!_pg_event_append_to_list(list, &event))
+                if (!_pg_event_append_to_list(list, &event)) {
                     goto error;
+                }
             }
         } while (ret);
     }
@@ -2216,8 +2329,9 @@ pg_event_get(PyObject *self, PyObject *args, PyObject *kwargs)
     static char *kwids[] = {"eventtype", "pump", "exclude", NULL};
 
     if (!PyArg_ParseTupleAndKeywords(args, kwargs, "|OpO", kwids, &obj_evtype,
-                                     &dopump, &obj_exclude))
+                                     &dopump, &obj_exclude)) {
         return NULL;
+    }
 
     VIDEO_INIT_CHECK();
 
@@ -2251,8 +2365,9 @@ pg_event_peek(PyObject *self, PyObject *args, PyObject *kwargs)
     static char *kwids[] = {"eventtype", "pump", NULL};
 
     if (!PyArg_ParseTupleAndKeywords(args, kwargs, "|Op", kwids, &obj,
-                                     &dopump))
+                                     &dopump)) {
         return NULL;
+    }
 
     VIDEO_INIT_CHECK();
 
@@ -2260,14 +2375,16 @@ pg_event_peek(PyObject *self, PyObject *args, PyObject *kwargs)
 
     if (obj == NULL || obj == Py_None) {
         res = PG_PEEP_EVENT_ALL(&event, 1, SDL_PEEKEVENT);
-        if (res < 0)
+        if (res < 0) {
             return RAISE(pgExc_SDLError, SDL_GetError());
-        return pgEvent_New(res ? &event : NULL);
+        }
+        return PyBool_FromLong(res);
     }
     else {
         seq = _pg_eventtype_as_seq(obj, &len);
-        if (!seq)
+        if (!seq) {
             return NULL;
+        }
 
         for (loop = 0; loop < len; loop++) {
             type = _pg_eventtype_from_seq(seq, loop);
@@ -2279,8 +2396,9 @@ pg_event_peek(PyObject *self, PyObject *args, PyObject *kwargs)
             if (res) {
                 Py_DECREF(seq);
 
-                if (res < 0)
+                if (res < 0) {
                     return RAISE(pgExc_SDLError, SDL_GetError());
+                }
                 Py_RETURN_TRUE;
             }
             res = PG_PEEP_EVENT(&event, 1, SDL_PEEKEVENT,
@@ -2288,8 +2406,9 @@ pg_event_peek(PyObject *self, PyObject *args, PyObject *kwargs)
             if (res) {
                 Py_DECREF(seq);
 
-                if (res < 0)
+                if (res < 0) {
                     return RAISE(pgExc_SDLError, SDL_GetError());
+                }
                 Py_RETURN_TRUE;
             }
         }
@@ -2307,8 +2426,9 @@ static PyObject *
 pg_event_post(PyObject *self, PyObject *obj)
 {
     VIDEO_INIT_CHECK();
-    if (!pgEvent_Check(obj))
+    if (!pgEvent_Check(obj)) {
         return RAISE(PyExc_TypeError, "argument must be an Event object");
+    }
 
     pgEventObject *e = (pgEventObject *)obj;
     switch (pg_post_event(e->type, e->dict)) {
@@ -2337,8 +2457,9 @@ pg_event_set_allowed(PyObject *self, PyObject *obj)
     }
     else {
         seq = _pg_eventtype_as_seq(obj, &len);
-        if (!seq)
+        if (!seq) {
             return NULL;
+        }
 
         for (loop = 0; loop < len; loop++) {
             type = _pg_eventtype_from_seq(seq, loop);
@@ -2370,8 +2491,9 @@ pg_event_set_blocked(PyObject *self, PyObject *obj)
     }
     else {
         seq = _pg_eventtype_as_seq(obj, &len);
-        if (!seq)
+        if (!seq) {
             return NULL;
+        }
 
         for (loop = 0; loop < len; loop++) {
             type = _pg_eventtype_from_seq(seq, loop);
@@ -2387,8 +2509,6 @@ pg_event_set_blocked(PyObject *self, PyObject *obj)
     /* Never block SDL_WINDOWEVENT on SDL2, we need them for translation */
     PG_SetEventEnabled(SDL_WINDOWEVENT, SDL_TRUE);
 #endif
-    /* Never block PGE_KEYREPEAT too, its needed for pygame internal use */
-    PG_SetEventEnabled(PGE_KEYREPEAT, SDL_TRUE);
     Py_RETURN_NONE;
 }
 
@@ -2402,8 +2522,9 @@ pg_event_get_blocked(PyObject *self, PyObject *obj)
     VIDEO_INIT_CHECK();
 
     seq = _pg_eventtype_as_seq(obj, &len);
-    if (!seq)
+    if (!seq) {
         return NULL;
+    }
 
     for (loop = 0; loop < len; loop++) {
         type = _pg_eventtype_from_seq(seq, loop);
@@ -2424,11 +2545,13 @@ pg_event_get_blocked(PyObject *self, PyObject *obj)
 static PyObject *
 pg_event_custom_type(PyObject *self, PyObject *_null)
 {
-    if (_custom_event < PG_NUMEVENTS)
+    if (_custom_event < PG_NUMEVENTS) {
         return PyLong_FromLong(_custom_event++);
-    else
+    }
+    else {
         return RAISE(pgExc_SDLError,
                      "pygame.event.custom_type made too many event types.");
+    }
 }
 
 static PyMethodDef _event_methods[] = {
@@ -2504,15 +2627,12 @@ MODINIT_DEFINE(event)
         return NULL;
     }
 
-    Py_INCREF(&pgEvent_Type);
-    if (PyModule_AddObject(module, "EventType", (PyObject *)&pgEvent_Type)) {
-        Py_DECREF(&pgEvent_Type);
+    if (PyModule_AddObjectRef(module, "EventType",
+                              (PyObject *)&pgEvent_Type)) {
         Py_DECREF(module);
         return NULL;
     }
-    Py_INCREF(&pgEvent_Type);
-    if (PyModule_AddObject(module, "Event", (PyObject *)&pgEvent_Type)) {
-        Py_DECREF(&pgEvent_Type);
+    if (PyModule_AddObjectRef(module, "Event", (PyObject *)&pgEvent_Type)) {
         Py_DECREF(module);
         return NULL;
     }

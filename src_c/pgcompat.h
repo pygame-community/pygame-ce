@@ -15,6 +15,4 @@
 #define UNICODE_DEF_FS_ERROR "surrogateescape"
 #endif
 
-#define RELATIVE_MODULE(m) ("." m)
-
 #endif /* ~PGCOMPAT_INTERNAL_H */

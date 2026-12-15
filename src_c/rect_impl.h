@@ -140,9 +140,6 @@
 #ifndef RectExport_Normalize
 #error RectExport_Normalize needs to be defined
 #endif
-#ifndef RectExport_contains_internal
-#error RectExport_contains_internal needs to be defined
-#endif
 #ifndef RectExport_contains
 #error RectExport_contains needs to be defined
 #endif
@@ -284,6 +281,12 @@
 #ifndef RectExport_setcenter
 #error RectExport_setcenter needs to be defined
 #endif
+#ifndef RectExport_getrelcenter
+#error RectExport_getrelcenter needs to be defined
+#endif
+#ifndef RectExport_setrelcenter
+#error RectExport_setrelcenter needs to be defined
+#endif
 #ifndef RectExport_getsize
 #error RectExport_getsize needs to be defined
 #endif
@@ -318,13 +321,16 @@
 #error RectImport_OtherRectCheck needs to be defined
 #endif
 #ifndef RectImport_RectCheckExact
-#error RectImport_RectCheckExact needs to be Defined
+#error RectImport_RectCheckExact needs to be defined
 #endif
 #ifndef RectImport_OtherRectCheckExact
 #error RectImport_OtherRectCheckExact needs to be Defined
 #endif
 #ifndef RectImport_primitiveType
 #error RectImport_primitiveType needs to be defined
+#endif
+#ifndef RectImport_PrimitiveTypeName
+#error RectImport_PrimitiveTypeName needs to be defined
 #endif
 #ifndef RectImport_innerRectStruct
 #error RectImport_innerRectStruct needs to be defined
@@ -465,9 +471,10 @@ static PyObject *
 RectExport_moveTo(RectObject *self, PyObject *const *args, Py_ssize_t nargs,
                   PyObject *kwnames);
 static PyObject *
-RectExport_inflate(RectObject *self, PyObject *args);
+RectExport_inflate(RectObject *self, PyObject *const *args, Py_ssize_t nargs);
 static PyObject *
-RectExport_inflateIp(RectObject *self, PyObject *args);
+RectExport_inflateIp(RectObject *self, PyObject *const *args,
+                     Py_ssize_t nargs);
 static PyObject *
 RectExport_scalebyIp(RectObject *self, PyObject *args, PyObject *kwargs);
 static PyObject *
@@ -506,9 +513,6 @@ static PyObject *
 RectExport_collidedictall(RectObject *self, PyObject *args, PyObject *kwargs);
 static PyObject *
 RectExport_clip(RectObject *self, PyObject *const *args, Py_ssize_t nargs);
-static int
-RectExport_contains_internal(RectObject *self, PyObject *const *args,
-                             Py_ssize_t nargs);
 static PyObject *
 RectExport_contains(RectObject *self, PyObject *const *args, Py_ssize_t nargs);
 static int
@@ -603,6 +607,10 @@ static PyObject *
 RectExport_getcenter(RectObject *self, void *closure);
 static int
 RectExport_setcenter(RectObject *self, PyObject *value, void *closure);
+static PyObject *
+RectExport_getrelcenter(RectObject *self, void *closure);
+static int
+RectExport_setrelcenter(RectObject *self, PyObject *value, void *closure);
 static PyObject *
 RectExport_getsize(RectObject *self, void *closure);
 static int
@@ -1052,12 +1060,12 @@ RectExport_moveTo(RectObject *self, PyObject *const *args, Py_ssize_t nargs,
 }
 
 static PyObject *
-RectExport_inflate(RectObject *self, PyObject *args)
+RectExport_inflate(RectObject *self, PyObject *const *args, Py_ssize_t nargs)
 {
     PrimitiveType x, y;
 
-    if (!twoPrimitivesFromObj(args, &x, &y)) {
-        return RAISE(PyExc_TypeError, "argument must contain two numbers");
+    if (!pgTwoValuesFromFastcallArgs(args, nargs, &x, &y)) {
+        return NULL;
     }
 
     return RectExport_subtypeNew4(Py_TYPE(self), self->r.x - x / 2,
@@ -1066,12 +1074,12 @@ RectExport_inflate(RectObject *self, PyObject *args)
 }
 
 static PyObject *
-RectExport_inflateIp(RectObject *self, PyObject *args)
+RectExport_inflateIp(RectObject *self, PyObject *const *args, Py_ssize_t nargs)
 {
     PrimitiveType x, y;
 
-    if (!twoPrimitivesFromObj(args, &x, &y)) {
-        return RAISE(PyExc_TypeError, "argument must contain two numbers");
+    if (!pgTwoValuesFromFastcallArgs(args, nargs, &x, &y)) {
+        return NULL;
     }
     self->r.x -= x / 2;
     self->r.y -= y / 2;
@@ -1183,8 +1191,9 @@ RectExport_unionIp(RectObject *self, PyObject *const *args, Py_ssize_t nargs)
     InnerRect *argrect, temp;
     PrimitiveType x, y, w, h;
 
-    if (!(argrect = RectFromFastcallArgs(args, nargs, &temp)))
+    if (!(argrect = RectFromFastcallArgs(args, nargs, &temp))) {
         return RAISE(PyExc_TypeError, "Argument must be rect style object");
+    }
 
     x = MIN(self->r.x, argrect->x);
     y = MIN(self->r.y, argrect->y);
@@ -1783,8 +1792,9 @@ RectExport_collidedictall(RectObject *self, PyObject *args, PyObject *kwargs)
     }
 
     ret = PyList_New(0);
-    if (!ret)
+    if (!ret) {
         return NULL;
+    }
 
     /* If the calling rect has 0 width or height, it cannot collide with
      * anything, hence return an empty list directly. */
@@ -1866,6 +1876,7 @@ RectExport_clip(RectObject *self, PyObject *const *args, Py_ssize_t nargs)
 static PyObject *
 RectExport_clipline(RectObject *self, PyObject *const *args, Py_ssize_t nargs)
 {
+    PyObject *outer_rect = NULL;
     InnerRect *rect = &self->r, *rect_copy = NULL;
     PrimitiveType x1, y1, x2, y2;
 
@@ -1915,7 +1926,8 @@ RectExport_clipline(RectObject *self, PyObject *const *args, Py_ssize_t nargs)
 
     if ((self->r.w < 0) || (self->r.h < 0)) {
         /* Make a copy of the rect so it can be normalized. */
-        rect_copy = &pgRectAsRect(RectExport_RectNew(&self->r));
+        outer_rect = RectExport_RectNew(&self->r);
+        rect_copy = &pgRectAsRect(outer_rect);
 
         if (rect_copy == NULL) {
             return RAISE(PyExc_MemoryError, "cannot allocate memory for rect");
@@ -1926,16 +1938,17 @@ RectExport_clipline(RectObject *self, PyObject *const *args, Py_ssize_t nargs)
     }
 
     if (!RectImport_IntersectRectAndLine(rect, &x1, &y1, &x2, &y2)) {
-        Py_XDECREF(rect_copy);
+        Py_XDECREF(outer_rect);
         return PyTuple_New(0);
     }
 
-    Py_XDECREF(rect_copy);
+    Py_XDECREF(outer_rect);
 
     PyObject *subtup1, *subtup2;
     subtup1 = TupleFromTwoPrimitives(x1, y1);
-    if (!subtup1)
+    if (!subtup1) {
         return NULL;
+    }
 
     subtup2 = TupleFromTwoPrimitives(x2, y2);
     if (!subtup2) {
@@ -1956,47 +1969,47 @@ RectExport_clipline(RectObject *self, PyObject *const *args, Py_ssize_t nargs)
     return tup;
 }
 
-static int
-RectExport_contains_internal(RectObject *self, PyObject *const *args,
-                             Py_ssize_t nargs)
-{
-    InnerRect *argrect, temp_arg;
-    if (!(argrect = RectFromFastcallArgs(args, nargs, &temp_arg))) {
-        return -1;
-    }
-
-    return (self->r.x <= argrect->x) && (self->r.y <= argrect->y) &&
-           (self->r.x + self->r.w >= argrect->x + argrect->w) &&
-           (self->r.y + self->r.h >= argrect->y + argrect->h) &&
-           (self->r.x + self->r.w > argrect->x) &&
-           (self->r.y + self->r.h > argrect->y);
-}
-
 static PyObject *
 RectExport_contains(RectObject *self, PyObject *const *args, Py_ssize_t nargs)
 {
-    int result = RectExport_contains_internal(self, args, nargs);
-    if (result == -1) {
+    InnerRect *argrect, temp;
+    if (!(argrect = RectFromFastcallArgs(args, nargs, &temp))) {
         return RAISE(PyExc_TypeError, "Argument must be rect style object");
     }
+
+    int result = (self->r.x <= argrect->x) && (self->r.y <= argrect->y) &&
+                 (self->r.x + self->r.w >= argrect->x + argrect->w) &&
+                 (self->r.y + self->r.h >= argrect->y + argrect->h) &&
+                 (self->r.x + self->r.w > argrect->x) &&
+                 (self->r.y + self->r.h > argrect->y);
     return PyBool_FromLong(result);
 }
 
 static int
 RectExport_containsSeq(RectObject *self, PyObject *arg)
 {
+    /* Use same primitive type if possible. */
     if (PythonNumberCheck(arg)) {
-        PrimitiveType coord = (PrimitiveType)PythonNumberAsPrimitiveType(arg);
-        return coord == self->r.x || coord == self->r.y ||
-               coord == self->r.w || coord == self->r.h;
+        PrimitiveType value = (PrimitiveType)PythonNumberAsPrimitiveType(arg);
+        if (PyErr_Occurred()) {
+            PyErr_Clear();
+            return 0;
+        }
+        return value == self->r.x || value == self->r.y ||
+               value == self->r.w || value == self->r.h;
     }
-    int ret = RectExport_contains_internal(self, (PyObject *const *)&arg, 1);
-    if (ret < 0) {
-        PyErr_SetString(PyExc_TypeError, "'in <" ObjectName
-                                         ">' requires rect style object"
-                                         " or int as left operand");
+
+    /* Allow FRect to accept int and Rect to accept float. */
+    float value;
+    if (pg_FloatFromObj(arg, &value)) {
+        return value == self->r.x || value == self->r.y ||
+               value == self->r.w || value == self->r.h;
     }
-    return ret;
+
+    PyErr_SetString(PyExc_TypeError, "'in <" ObjectName
+                                     ">' requires number"
+                                     " as left operand");
+    return -1;
 }
 
 static PyObject *
@@ -2012,22 +2025,28 @@ RectExport_clamp(RectObject *self, PyObject *const *args, Py_ssize_t nargs)
     if (self->r.w >= argrect->w) {
         x = argrect->x + argrect->w / 2 - self->r.w / 2;
     }
-    else if (self->r.x < argrect->x)
+    else if (self->r.x < argrect->x) {
         x = argrect->x;
-    else if (self->r.x + self->r.w > argrect->x + argrect->w)
+    }
+    else if (self->r.x + self->r.w > argrect->x + argrect->w) {
         x = argrect->x + argrect->w - self->r.w;
-    else
+    }
+    else {
         x = self->r.x;
+    }
 
     if (self->r.h >= argrect->h) {
         y = argrect->y + argrect->h / 2 - self->r.h / 2;
     }
-    else if (self->r.y < argrect->y)
+    else if (self->r.y < argrect->y) {
         y = argrect->y;
-    else if (self->r.y + self->r.h > argrect->y + argrect->h)
+    }
+    else if (self->r.y + self->r.h > argrect->y + argrect->h) {
         y = argrect->y + argrect->h - self->r.h;
-    else
+    }
+    else {
         y = self->r.y;
+    }
 
     return RectExport_subtypeNew4(Py_TYPE(self), x, y, self->r.w, self->r.h);
 }
@@ -2069,22 +2088,28 @@ RectExport_clampIp(RectObject *self, PyObject *const *args, Py_ssize_t nargs)
     if (self->r.w >= argrect->w) {
         x = argrect->x + argrect->w / 2 - self->r.w / 2;
     }
-    else if (self->r.x < argrect->x)
+    else if (self->r.x < argrect->x) {
         x = argrect->x;
-    else if (self->r.x + self->r.w > argrect->x + argrect->w)
+    }
+    else if (self->r.x + self->r.w > argrect->x + argrect->w) {
         x = argrect->x + argrect->w - self->r.w;
-    else
+    }
+    else {
         x = self->r.x;
+    }
 
     if (self->r.h >= argrect->h) {
         y = argrect->y + argrect->h / 2 - self->r.h / 2;
     }
-    else if (self->r.y < argrect->y)
+    else if (self->r.y < argrect->y) {
         y = argrect->y;
-    else if (self->r.y + self->r.h > argrect->y + argrect->h)
+    }
+    else if (self->r.y + self->r.h > argrect->y + argrect->h) {
         y = argrect->y + argrect->h - self->r.h;
-    else
+    }
+    else {
         y = self->r.y;
+    }
 
     self->r.x = x;
     self->r.y = y;
@@ -2369,8 +2394,7 @@ RectExport_richcompare(PyObject *o1, PyObject *o2, int opid)
     }
 
 Unimplemented:
-    Py_INCREF(Py_NotImplemented);
-    return Py_NotImplemented;
+    return Py_NewRef(Py_NotImplemented);
 }
 
 /*width*/
@@ -2808,6 +2832,33 @@ RectExport_getcenter(RectObject *self, void *closure)
                                   self->r.y + (self->r.h / 2));
 }
 
+/*relcenter*/
+static PyObject *
+RectExport_getrelcenter(RectObject *self, void *closure)
+{
+    return TupleFromTwoPrimitives(self->r.w / 2, self->r.h / 2);
+}
+
+static int
+RectExport_setrelcenter(RectObject *self, PyObject *value, void *closure)
+{
+    PrimitiveType val1, val2;
+
+    if (NULL == value) {
+        /* Attribute deletion not supported. */
+        PyErr_SetString(PyExc_AttributeError, "can't delete attribute");
+        return -1;
+    }
+
+    if (!twoPrimitivesFromObj(value, &val1, &val2)) {
+        PyErr_SetString(PyExc_TypeError, "invalid rect assignment");
+        return -1;
+    }
+    self->r.w = val1 * 2;
+    self->r.h = val2 * 2;
+    return 0;
+}
+
 static int
 RectExport_setcenter(RectObject *self, PyObject *value, void *closure)
 {
@@ -2914,7 +2965,6 @@ RectExport_iterator(RectObject *self)
 #undef RectExport_RectNew
 #undef RectExport_RectNew4
 #undef RectExport_Normalize
-#undef RectExport_contains_internal
 #undef RectExport_contains
 #undef RectExport_containsSeq
 #undef RectExport_clamp
@@ -2962,6 +3012,8 @@ RectExport_iterator(RectObject *self)
 #undef RectExport_setmidright
 #undef RectExport_getcenter
 #undef RectExport_setcenter
+#undef RectExport_getrelcenter
+#undef RectExport_setrelcenter
 #undef RectExport_getsize
 #undef RectExport_setsize
 #undef RectExport_iterator
@@ -2970,6 +3022,7 @@ RectExport_iterator(RectObject *self)
 #undef RectImport_PythonNumberAsPrimitiveType
 #undef RectImport_PrimitiveTypeAsPythonNumber
 #undef RectImport_primitiveType
+#undef RectImport_PrimitiveTypeName
 #undef RectImport_RectCheck
 #undef RectImport_OtherRectCheck
 #undef RectImport_RectCheckExact

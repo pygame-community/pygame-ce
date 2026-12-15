@@ -1,14 +1,15 @@
+import gc
+import itertools
 import math
-import unittest
 import sys
+import unittest
 import warnings
 
 import pygame
 from pygame import draw
 from pygame.locals import SRCALPHA
-from pygame.tests import test_utils
 from pygame.math import Vector2
-
+from pygame.tests import test_utils
 
 RED = BG_RED = pygame.Color("red")
 GREEN = FG_GREEN = pygame.Color("green")
@@ -2448,18 +2449,26 @@ class AALineMixin(BaseLineMixin):
 
     def test_aaline__blend_warning(self):
         """Using the blend argument should raise a DeprecationWarning"""
-        faulty_blend_values = [0, 1, True, False, None, "", [], type]
+        faulty_blend_values = [0, 1, True, False]
         with warnings.catch_warnings(record=True) as w:
             for count, blend in enumerate(faulty_blend_values):
                 # Cause all warnings to always be triggered.
                 warnings.simplefilter("always")
                 # Trigger DeprecationWarning.
-                self.draw_aaline(
-                    pygame.Surface((2, 2)), (0, 0, 0, 50), (0, 0), (2, 2), 1, blend
+                bounding1 = self.draw_aaline(
+                    pygame.Surface((2, 2)), (0, 0, 0, 50), (0, 0), (2, 2), blend=blend
+                )
+                # Doesn't trigger DeprecationWarning, interepreted as width
+                bounding2 = self.draw_aaline(
+                    pygame.Surface((2, 2)), (0, 0, 0, 50), (0, 0), (2, 2), blend
                 )
                 # Check if there is only one warning and is a DeprecationWarning.
                 self.assertEqual(len(w), count + 1)
                 self.assertTrue(issubclass(w[-1].category, DeprecationWarning))
+
+                # check that the line gets drawn
+                self.assertEqual(bounding1, bounding2)
+                self.assertEqual(bounding1, (0, 0, 2, 2))
 
     def test_aaline__kwargs(self):
         """Ensures draw aaline accepts the correct kwargs"""
@@ -2682,11 +2691,10 @@ class AALineMixin(BaseLineMixin):
         for width in (-100, -10, -1, 0, 1, 10, 100):
             surface.fill(surface_color)  # Clear for each test.
             kwargs["width"] = width
-            expected_color = line_color if width > 0 else surface_color
 
             bounds_rect = self.draw_aaline(**kwargs)
 
-            self.assertEqual(surface.get_at(pos), expected_color)
+            self.assertEqual(surface.get_at(pos), line_color)
             self.assertIsInstance(bounds_rect, pygame.Rect)
 
     def test_aaline__valid_start_pos_formats(self):
@@ -2879,20 +2887,22 @@ class AALineMixin(BaseLineMixin):
                 pos = (x, 0)
                 self.assertEqual(surface.get_at(pos), expected_color, f"pos={pos}")
 
-    def test_line__gaps_with_thickness(self):
+    def test_aaline__gaps_with_thickness(self):
         """Ensures a thick aaline is drawn without any gaps."""
-        expected_color = (255, 255, 255)
+        background_color = (0, 0, 0)
         thickness = 5
         for surface in self._create_surfaces():
             width = surface.get_width() - 1
             h = width // 5
             w = h * 5
-            self.draw_aaline(surface, expected_color, (0, 5), (w, 5 + h), thickness)
+            self.draw_aaline(surface, (255, 255, 255), (0, 5), (w, 5 + h), thickness)
 
             for x in range(w + 1):
                 for y in range(3, 8):
                     pos = (x, y + ((x + 2) // 5))
-                    self.assertEqual(surface.get_at(pos), expected_color, f"pos={pos}")
+                    self.assertNotEqual(
+                        surface.get_at(pos), background_color, f"pos={pos}"
+                    )
 
     def test_aaline__bounding_rect(self):
         """Ensures draw aaline returns the correct bounding rect.
@@ -2927,22 +2937,14 @@ class AALineMixin(BaseLineMixin):
                             surface, line_color, start, end, thickness
                         )
 
-                        if 0 < thickness:
-                            # Calculating the expected_rect after the line is
-                            # drawn (it uses what is actually drawn).
-                            expected_rect = create_bounding_rect(
-                                surface, surf_color, start
-                            )
-                        else:
-                            # Nothing drawn.
-                            expected_rect = pygame.Rect(start, (0, 0))
+                        # Calculating the expected_rect after the line is
+                        # drawn (it uses what is actually drawn).
+                        expected_rect = create_bounding_rect(surface, surf_color, start)
 
                         self.assertEqual(
                             bounding_rect,
                             expected_rect,
-                            "start={}, end={}, size={}, thickness={}".format(
-                                start, end, size, thickness
-                            ),
+                            f"start={start}, end={end}, size={size}, thickness={thickness}",
                         )
 
     def test_aaline__surface_clip(self):
@@ -2962,6 +2964,8 @@ class AALineMixin(BaseLineMixin):
             # drawing the aaline over the clip_rect's bounds.
             for center in rect_corners_mids_and_center(clip_rect):
                 pos_rect.center = center
+                start = pos_rect.midtop
+                end = pos_rect.midbottom
 
                 # Get the expected points by drawing the aaline without the
                 # clip area set.
@@ -2970,8 +2974,8 @@ class AALineMixin(BaseLineMixin):
                 self.draw_aaline(
                     surface,
                     aaline_color,
-                    pos_rect.midtop,
-                    pos_rect.midbottom,
+                    start,
+                    end,
                     thickness,
                 )
 
@@ -2987,8 +2991,8 @@ class AALineMixin(BaseLineMixin):
                 self.draw_aaline(
                     surface,
                     aaline_color,
-                    pos_rect.midtop,
-                    pos_rect.midbottom,
+                    start,
+                    end,
                     thickness,
                 )
 
@@ -2998,9 +3002,17 @@ class AALineMixin(BaseLineMixin):
                 # are not surface_color.
                 for pt in ((x, y) for x in range(surfw) for y in range(surfh)):
                     if pt in expected_pts:
-                        self.assertNotEqual(surface.get_at(pt), surface_color, pt)
+                        self.assertNotEqual(
+                            surface.get_at(pt),
+                            surface_color,
+                            f"start={start}, end={end}, thickness={thickness}, point={pt}",
+                        )
                     else:
-                        self.assertEqual(surface.get_at(pt), surface_color, pt)
+                        self.assertEqual(
+                            surface.get_at(pt),
+                            surface_color,
+                            f"start={start}, end={end}, thickness={thickness}, point={pt}",
+                        )
 
                 surface.unlock()
 
@@ -6658,6 +6670,31 @@ class DrawAACircleMixin:
                 msg="pixel at center should be black, not white",
             )
 
+    def test_aacircle__width(self):
+        """Ensures draw aacircle renders the correct width.
+        see https://github.com/pygame-community/pygame-ce/issues/3682
+        """
+        bg_color = pygame.Color("white")
+        fg_color = pygame.Color("black")
+        size = 10
+        radius = size - 1  # radius excludes the center pixel
+        surf = pygame.Surface((size, size))
+
+        for width in range(1, radius):  # test when width < radius
+            surf.fill(bg_color)
+            self.draw_aacircle(
+                surf, fg_color, (0, 0), radius, width, draw_bottom_right=True
+            )
+            rendered_width = 0
+            for x in range(size - 1, -1, -1):
+                if surf.get_at((x, 0)) == fg_color:
+                    rendered_width += 1
+                else:
+                    break
+            self.assertEqual(
+                rendered_width, width, msg="draw.aacircle rendered wrong width"
+            )
+
 
 class DrawAACircleTest(DrawAACircleMixin, DrawTestCase):
     """Test draw module function aacircle.
@@ -7302,6 +7339,88 @@ class DrawArcTest(DrawArcMixin, DrawTestCase):
     """
 
 
+class DrawFloodFillTest(unittest.TestCase):
+    """Tests for flood fill."""
+
+    def test_flood_fill(self):
+        """Ensures flood fill fills with solid color"""
+        surf = pygame.Surface((100, 100))
+        surf.fill((0, 0, 0))
+
+        pygame.draw.line(surf, (255, 0, 0), (10, 10), (90, 90), 5)
+
+        self.assertEqual(
+            surf.get_at((10, 10)), (255, 0, 0), "line drawing precondition"
+        )
+        self.assertEqual(
+            surf.get_at((90, 90)), (255, 0, 0), "line drawing precondition"
+        )
+
+        pygame.draw.flood_fill(surf, (255, 255, 255), (90, 90))
+
+        self.assertEqual(
+            surf.get_at((90, 90)), (255, 255, 255), "flood fill start point"
+        )
+        self.assertEqual(
+            surf.get_at((10, 10)), (255, 255, 255), "flood fill reaching the end"
+        )
+
+    def test_flood_pattern(self):
+        """Ensures flood fill fills in a pattern"""
+        surf = pygame.Surface((100, 100))
+        surf.fill((0, 0, 0))
+
+        pattern = pygame.Surface((2, 2))
+        pattern.fill((255, 255, 255))
+        pattern.set_at((0, 0), (255, 0, 0))
+        pattern.set_at((1, 1), (0, 0, 255))
+
+        pygame.draw.line(surf, (0, 0, 0), (5, 95), (95, 5))
+        pygame.draw.line(surf, (0, 0, 0), (50, 0), (50, 95))
+
+        pygame.draw.flood_fill(surf, pattern, (95, 95))
+
+        for pt in [(0, 0), (0, 1), (1, 0), (1, 1)]:
+            self.assertEqual(surf.get_at(pt), pattern.get_at(pt), pt)
+
+    def test_flood_circle(self):
+        """Ensures flood fill doesn't overdraw"""
+        surf = pygame.Surface((100, 100))
+        surf.fill((0, 0, 0))
+        pygame.draw.circle(surf, (255, 0, 255), (50, 50), 40, 2)
+        pygame.draw.flood_fill(surf, (255, 255, 255), (10, 50))
+
+        surf2 = pygame.Surface((100, 100))
+        surf2.fill((0, 0, 0))
+        pygame.draw.circle(surf2, (255, 255, 255), (50, 50), 40, 2)
+
+        for pt in itertools.product(range(100), range(100)):
+            self.assertEqual(surf.get_at(pt), surf2.get_at(pt))
+
+        surf = pygame.Surface((100, 100))
+        surf.fill((0, 0, 0))
+        pygame.draw.circle(surf, (255, 0, 255), (50, 50), 40, 1)
+        # fill outside of circle white
+        pygame.draw.flood_fill(surf, (255, 255, 255), (1, 1))
+        # fill inside red
+        pygame.draw.flood_fill(surf, (255, 0, 0), (50, 50))
+
+        surf2 = pygame.Surface((100, 100))
+        surf2.fill((255, 255, 255))
+        # draw filled circle red
+        pygame.draw.circle(surf2, (255, 0, 0), (50, 50), 40)
+        # draw outer edge circle hot pink
+        pygame.draw.circle(surf2, (255, 0, 255), (50, 50), 40, 1)
+
+        # both should be identical: white outside, thin pink line, red inside
+        # no black pixels missed, no spillover between inside and outside
+        # This assumes circle drawing works correctly:
+        # if circle is broken, this may or may not fail
+
+        for pt in itertools.product(range(100), range(100)):
+            self.assertEqual(surf.get_at(pt), surf2.get_at(pt))
+
+
 ### Draw Module Testing #######################################################
 
 
@@ -7444,9 +7563,55 @@ class DrawModuleTest(unittest.TestCase):
                 if depth == 8:
                     self.assertEqual(surf.get_at(pixel), pixel_colors_8[i])
                 elif depth == 16:
-                    self.assertEqual(surf.get_at(pixel), pixel_colors_16[i])
+                    # allow small delta difference to account for SDL3 changes.
+                    for x, y in zip(surf.get_at(pixel), pixel_colors_16[i]):
+                        self.assertAlmostEqual(x, y, delta=2)
                 else:
                     self.assertEqual(surf.get_at(pixel), pixel_colors_24_32[i])
+
+    @unittest.skipIf(
+        sys.maxsize <= 2**32, "System doesn't support objects large enough to test this"
+    )
+    @unittest.skipIf(
+        not pygame.system or pygame.system.get_total_ram() < 8000,
+        "No way of checking RAM or not enough RAM to safely do huge surf",
+    )
+    def test_draw_pixels_beyond_signed_32_bits(self):
+        """Ensure that at least some draw operations beyond 2**31 in
+        pixel space in a Surface do not segfault.
+        https://github.com/pygame-community/pygame-ce/issues/3943
+        https://github.com/pygame-community/pygame-ce/issues/2961
+
+        Be warned this test uses a 2+ GB allocation!
+        I initially had a fancy tempfile + mmap + frombuffer solution,
+        but it was 10x slower than this solution, so hopefully 2GB is fine.
+        """
+
+        try:
+            surf = pygame.Surface((32000, 18000), depth=32)
+        except pygame.error:
+            self.skipTest("OK this system can't seem to handle this large of a surface")
+
+        try:
+            self.assertGreater(surf.get_pitch() * 17000, 2**31)
+
+            pygame.draw.arc(surf, "red", [500, 17000, 100, 50], 0, 3.14)
+            pygame.draw.line(surf, "red", (10000, 17050), (10020, 17060))
+            pygame.draw.aaline(surf, "red", (11020, 17060), (11000, 17050))
+            pygame.draw.circle(surf, "red", (12000, 17320), 25)
+
+            # Mainly a segfault test, but lets also smoke test that the draw
+            # operations are landing in the right spot.
+            #
+            # AH, WE CANNOT. Surface.get_at has the same issue!
+            #
+            # self.assertEqual(surf.get_at((10000, 17050)), pygame.Color("red"))
+            # self.assertEqual(surf.get_at((11020, 17060)), pygame.Color("red"))
+        finally:
+            # Release the 2+ GB allocation right away so it can't stress
+            # later tests running in the same process.
+            del surf
+            gc.collect()
 
 
 ###############################################################################

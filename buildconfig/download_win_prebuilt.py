@@ -78,36 +78,36 @@ def get_urls(x86=True, x64=True):
     url_sha1 = []
     url_sha1.extend([
         [
-        'https://github.com/libsdl-org/SDL/releases/download/release-2.30.10/SDL2-devel-2.30.10-VC.zip',
-        '42378fd090d547d03dca8c9df584ba8f38555809',
+        'https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/SDL2-devel-2.32.10-VC.zip',
+        '27f5179346a0b0db80c4dd1769c7c9d62b9a91f3'
         ],
         [
-        'https://github.com/libsdl-org/SDL/releases/download/preview-3.1.6/SDL3-devel-3.1.6-VC.zip',
-        '7a3b9ed85cfe735c7e106d98c4b6395a113e5d7e'
+        'https://github.com/libsdl-org/SDL/releases/download/release-3.4.20/SDL3-devel-3.4.20-VC.zip',
+        'a95aee2e4d17508869a633ce9193ef9af55f098e'
         ],
         [
-        'https://github.com/pygame-community/SDL_image/releases/download/2.8.2-pgce/SDL2_image-devel-2.8.2-VCpgce.zip',
-        '983484dd816abf25cdd5bce88ac69dbca1ea713a'
+        'https://github.com/pygame-community/SDL_image/releases/download/2.8.13-pgce/SDL2_image-devel-2.8.13-VCpgce.zip',
+        'ca1d7f6f8bf8ffdd2ed4cbb8d1439cfb6385ca9f'
         ],
         [
-        'https://github.com/libsdl-org/SDL_ttf/releases/download/release-2.22.0/SDL2_ttf-devel-2.22.0-VC.zip',
-        '2d4f131909af2985b5ebc5ed296d28628c87c243'
+        'https://github.com/libsdl-org/SDL_image/releases/download/release-3.4.8/SDL3_image-devel-3.4.8-VC.zip',
+        'dce3dd1b8f17ef843646e79058a90c2309292728'
         ],
         [
-        'https://github.com/libsdl-org/SDL_mixer/releases/download/release-2.8.0/SDL2_mixer-devel-2.8.0-VC.zip',
-        'a10411644e08cd94f29712f430c7b71c407ae76d',
+        'https://github.com/libsdl-org/SDL_ttf/releases/download/release-3.2.2/SDL3_ttf-devel-3.2.2-VC.zip',
+        '3786bc016d89ca4cf9739e4d342ca29e3e29c137'
+        ],
+        [
+        'https://github.com/libsdl-org/SDL_mixer/releases/download/release-3.2.4/SDL3_mixer-devel-3.2.4-VC.zip',
+        'a51ff4749fd7c424c5998b729d42ea57f63c177e'
+        ],
+        # freetype, portmidi, SDL2_mixer and SDL2_ttf for both x86 and x64,
+        # built by .github/workflows/build-win-prebuilt.yml
+        [
+        'https://github.com/pygame-community/pygame-ce/releases/download/2.1.3/prebuilt-pygame-ce-sdl2-20261126.zip',
+        '6d07e41d576f510f4a70a0fd5cebb9f8f8e5456d'
         ],
     ])
-    if x86:
-        url_sha1.append([
-         'https://github.com/pygame-community/pygame-ce/releases/download/2.1.3/prebuilt-x86-pygame-2.1.4-20220319.zip',
-         'bff2e50d65ec35274d33203e9fcaf5d53b31a696'
-        ])
-    if x64:
-        url_sha1.append([
-         'https://github.com/pygame-community/pygame-ce/releases/download/2.1.3/prebuilt-x64-pygame-2.1.4-20220319.zip',
-         '16b46596744ce9ef80e7e40fa72ddbafef1cf586'
-        ])
     return url_sha1
 
 def download_prebuilts(temp_dir, x86=True, x64=True):
@@ -170,16 +170,9 @@ def place_downloaded_prebuilts(temp_dir, move_to_dir, x86=True, x64=True):
 
     Leaves the files in temp_dir. copies to move_to_dir
     """
-    prebuilt_x64 = os.path.join(
-        temp_dir,
-        'prebuilt-x64-pygame-2.1.4-20220319',
-        'prebuilt-x64'
-    )
-    prebuilt_x86 = os.path.join(
-        temp_dir,
-        'prebuilt-x86-pygame-2.1.4-20220319',
-        'prebuilt-x86'
-    )
+    bundle_dir = os.path.join(temp_dir, 'prebuilt-pygame-ce-sdl2-20261126')
+    prebuilt_x64 = os.path.join(bundle_dir, 'prebuilt-x64')
+    prebuilt_x86 = os.path.join(bundle_dir, 'prebuilt-x86')
 
     ignore = None
     def copy(src, dst):
@@ -205,56 +198,89 @@ def place_downloaded_prebuilts(temp_dir, move_to_dir, x86=True, x64=True):
         copy(
             os.path.join(
                 temp_dir,
-                'SDL2_image-devel-2.8.2-VCpgce/SDL2_image-2.8.2'
+                'SDL2_image-devel-2.8.13-VCpgce/SDL2_image-2.8.13'
             ),
             os.path.join(
                 move_to_dir,
                 prebuilt_dir,
-                'SDL2_image-2.8.2'
+                'SDL2_image-2.8.13'
             )
         )
         copy(
             os.path.join(
                 temp_dir,
-                'SDL2_mixer-devel-2.8.0-VC/SDL2_mixer-2.8.0'
+                'SDL3_image-devel-3.4.8-VC/SDL3_image-3.4.8'
             ),
             os.path.join(
                 move_to_dir,
                 prebuilt_dir,
-                'SDL2_mixer-2.8.0'
+                'SDL3_image-3.4.8'
+            )
+        )
+        copy(
+            os.path.join(
+                bundle_dir,
+                'SDL2_mixer-2.9.0'
+            ),
+            os.path.join(
+                move_to_dir,
+                prebuilt_dir,
+                'SDL2_mixer-2.9.0'
             )
         )
         copy(
             os.path.join(
                 temp_dir,
-                'SDL2_ttf-devel-2.22.0-VC/SDL2_ttf-2.22.0'
+                'SDL3_mixer-devel-3.2.4-VC/SDL3_mixer-3.2.4'
             ),
             os.path.join(
                 move_to_dir,
                 prebuilt_dir,
-                'SDL2_ttf-2.22.0'
+                'SDL3_mixer-3.2.4'
+            )
+        )
+        copy(
+            os.path.join(
+                bundle_dir,
+                'SDL2_ttf-2.25.0'
+            ),
+            os.path.join(
+                move_to_dir,
+                prebuilt_dir,
+                'SDL2_ttf-2.25.0'
             )
         )
         copy(
             os.path.join(
                 temp_dir,
-                'SDL2-devel-2.30.10-VC/SDL2-2.30.10'
+                'SDL3_ttf-devel-3.2.2-VC/SDL3_ttf-3.2.2'
             ),
             os.path.join(
                 move_to_dir,
                 prebuilt_dir,
-                'SDL2-2.30.10'
+                'SDL3_ttf-3.2.2'
             )
         )
         copy(
             os.path.join(
                 temp_dir,
-                'SDL3-devel-3.1.6-VC/SDL3-3.1.6'
+                'SDL2-devel-2.32.10-VC/SDL2-2.32.10'
             ),
             os.path.join(
                 move_to_dir,
                 prebuilt_dir,
-                'SDL3-3.1.6'
+                'SDL2-2.32.10'
+            )
+        )
+        copy(
+            os.path.join(
+                temp_dir,
+                'SDL3-devel-3.4.20-VC/SDL3-3.4.20'
+            ),
+            os.path.join(
+                move_to_dir,
+                prebuilt_dir,
+                'SDL3-3.4.20'
             )
         )
 

@@ -13,12 +13,7 @@
 
 /* define common types where SDL is not included */
 #ifndef SDL_VERSION_ATLEAST
-#ifdef _MSC_VER
-typedef unsigned __int8 uint8_t;
-typedef unsigned __int32 uint32_t;
-#else
 #include <stdint.h>
-#endif
 typedef uint32_t Uint32;
 typedef uint8_t Uint8;
 #endif /* no SDL */
@@ -38,16 +33,8 @@ typedef uint8_t Uint8;
 #define PG_PIXELFORMAT_RGBX32 SDL_PIXELFORMAT_RGBX8888
 #endif
 
-#if SDL_VERSION_ATLEAST(2, 0, 18)
 #define PG_GetTicks SDL_GetTicks64
-#else
-#define PG_GetTicks SDL_GetTicks
-#endif /* SDL_VERSION_ATLEAST(2, 0, 18) */
 
 #endif /* defined(SDL_VERSION_ATLEAST) */
-
-#ifndef SDL_MOUSEWHEEL_FLIPPED
-#define NO_SDL_MOUSEWHEEL_FLIPPED
-#endif
 
 #endif /* ~defined(PGCOMPAT_H) */

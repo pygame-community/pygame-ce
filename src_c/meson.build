@@ -1,3 +1,25 @@
+if plat.startswith('emscripten')  # single build
+
+base_files = ['base.c', 'bitmask.c', 'rotozoom.c', 'SDL_gfx/SDL_gfxPrimitives.c']
+cython_files = [
+    'cython/pygame/_sdl2/audio.pyx',
+    'cython/pygame/_sdl2/mixer.pyx',
+    'cython/pygame/_sdl2/sdl2.pyx',
+    'cython/pygame/_sdl2/video.pyx',
+]
+
+# make one big shared build on emscripten
+pygame = py.extension_module(
+    'base',
+    base_files + cython_files,
+    c_args: ['-DBUILD_STATIC=1'],
+    dependencies: pg_base_deps + [sdl_image_dep, sdl_mixer_dep, sdl_ttf_dep, freetype_dep],
+    install: true,
+    subdir: pg,
+)
+
+else  # regular build
+
 # first the "required" modules
 
 base = py.extension_module(
@@ -27,8 +49,6 @@ constants = py.extension_module(
     subdir: pg,
 )
 
-# TODO: support SDL3
-if sdl_api != 3
 display = py.extension_module(
     'display',
     'display.c',
@@ -37,7 +57,6 @@ display = py.extension_module(
     install: true,
     subdir: pg,
 )
-endif
 
 event = py.extension_module(
     'event',
@@ -48,8 +67,6 @@ event = py.extension_module(
     subdir: pg,
 )
 
-# TODO: support SDL3
-if sdl_api != 3
 key = py.extension_module(
     'key',
     'key.c',
@@ -58,10 +75,7 @@ key = py.extension_module(
     install: true,
     subdir: pg,
 )
-endif
 
-# TODO: support SDL3
-if sdl_api != 3
 mouse = py.extension_module(
     'mouse',
     'mouse.c',
@@ -70,7 +84,6 @@ mouse = py.extension_module(
     install: true,
     subdir: pg,
 )
-endif
 
 rect = py.extension_module(
     'rect',
@@ -90,8 +103,6 @@ rwobject = py.extension_module(
     subdir: pg,
 )
 
-# TODO: support SDL3
-if sdl_api != 3
 simd_blitters_avx2 = static_library(
     'simd_blitters_avx2',
     'simd_blitters_avx2.c',
@@ -138,9 +149,7 @@ surface = py.extension_module(
     install: true,
     subdir: pg,
 )
-endif
 
-# TODO: support SDL3
 surflock = py.extension_module(
     'surflock',
     'surflock.c',
@@ -159,8 +168,6 @@ time = py.extension_module(
     subdir: pg,
 )
 
-# TODO: support SDL3
-if sdl_api != 3
 joystick = py.extension_module(
     'joystick',
     'joystick.c',
@@ -169,11 +176,7 @@ joystick = py.extension_module(
     install: true,
     subdir: pg,
 )
-endif
 
-
-# TODO: support SDL3
-if sdl_api != 3
 draw = py.extension_module(
     'draw',
     'draw.c',
@@ -182,7 +185,6 @@ draw = py.extension_module(
     install: true,
     subdir: pg,
 )
-endif
 
 image = py.extension_module(
     'image',
@@ -193,8 +195,6 @@ image = py.extension_module(
     subdir: pg,
 )
 
-# TODO: support SDL3
-if sdl_api != 3
 simd_transform_avx2 = static_library(
     'simd_transform_avx2',
     'simd_transform_avx2.c',
@@ -209,45 +209,24 @@ simd_transform_sse2 = static_library(
     c_args: simd_sse2_neon_flags + warnings_error,
 )
 
-transform_sources = ['transform.c', 'rotozoom.c', 'scale2x.c']
-transform_objs = []
-
-if (
-    cc.get_argument_syntax() == 'msvc'
-    and host_machine.cpu_family().startswith('x86')
-)
-    if host_machine.cpu_family() == 'x86'
-        transform_objs += '../buildconfig/obj/win32/scale_mmx.obj'
-    else
-        transform_objs += '../buildconfig/obj/win64/scale_mmx.obj'
-    endif
-else
-    transform_sources += 'scale_mmx.c'
-endif
-
 transform = py.extension_module(
     'transform',
-    transform_sources,
+    ['transform.c', 'rotozoom.c', 'scale2x.c'],
     c_args: warnings_error,
     link_with: [simd_transform_avx2, simd_transform_sse2],
-    objects: transform_objs,
     dependencies: pg_base_deps,
     install: true,
     subdir: pg,
 )
-endif
 
-# TODO: support SDL3
-if sdl_api != 3
 mask = py.extension_module(
     'mask',
     ['mask.c', 'bitmask.c'],
-    c_args: warnings_error + warnings_temp_mask,
+    c_args: warnings_error,
     dependencies: pg_base_deps,
     install: true,
     subdir: pg,
 )
-endif
 
 bufferproxy = py.extension_module(
     'bufferproxy',
@@ -258,8 +237,6 @@ bufferproxy = py.extension_module(
     subdir: pg,
 )
 
-# TODO: support SDL3
-if sdl_api != 3
 pixelarray = py.extension_module(
     'pixelarray',
     'pixelarray.c',
@@ -268,7 +245,6 @@ pixelarray = py.extension_module(
     install: true,
     subdir: pg,
 )
-endif
 
 math = py.extension_module(
     'math',
@@ -279,8 +255,6 @@ math = py.extension_module(
     subdir: pg,
 )
 
-# TODO: support SDL3
-if sdl_api != 3
 pixelcopy = py.extension_module(
     'pixelcopy',
     'pixelcopy.c',
@@ -289,7 +263,6 @@ pixelcopy = py.extension_module(
     install: true,
     subdir: pg,
 )
-endif
 
 newbuffer = py.extension_module(
     'newbuffer',
@@ -319,8 +292,6 @@ geometry = py.extension_module(
     subdir: pg,
 )
 
-# TODO: support SDL3
-if sdl_api != 3
 window = py.extension_module(
     'window',
     'window.c',
@@ -329,6 +300,17 @@ window = py.extension_module(
     install: true,
     subdir: pg,
 )
+
+# only public with SDL3, SDL2 support discontinued
+if sdl_api == 3
+    _render = py.extension_module(
+        '_render',
+        'render.c',
+        c_args: warnings_error,
+        dependencies: pg_base_deps,
+        install: true,
+        subdir: pg,
+    )
 endif
 
 # TODO: support SDL3
@@ -350,9 +332,6 @@ subdir('_sdl2')
 endif
 
 # pygame._camera
-
-# TODO: support SDL3
-if sdl_api != 3
 pg_camera_sources = ['_camera.c']
 pg_camera_link = []
 if plat == 'win'
@@ -383,12 +362,8 @@ _camera = py.extension_module(
     install: true,
     subdir: pg,
 )
-endif
 
 # pygame.scrap
-
-# TODO: support SDL3
-if sdl_api != 3
 pg_scrap_link = [] # TODO: should this link logic be improved/made meson-ey?
 if plat == 'win'
     pg_scrap_link += ['-luser32', '-lgdi32']
@@ -403,12 +378,8 @@ scrap = py.extension_module(
     install: true,
     subdir: pg,
 )
-endif
 
 # optional modules
-
-# TODO: support SDL3
-if sdl_api != 3
 
 if sdl_image_dep.found()
     imageext = py.extension_module(
@@ -432,7 +403,21 @@ if sdl_ttf_dep.found()
     )
 endif
 
+# C-backing for new in SDL3, audio module.
+if sdl_api == 3
+    base_audio = py.extension_module(
+        '_base_audio',
+        '_base_audio.c',
+        c_args: warnings_error,
+        dependencies: pg_base_deps,
+        install: true,
+        subdir: pg,
+    )
+endif
+
+# TODO: support SDL3
 if sdl_mixer_dep.found()
+if sdl_api != 3
     mixer = py.extension_module(
         'mixer',
         'mixer.c',
@@ -450,6 +435,16 @@ if sdl_mixer_dep.found()
         install: true,
         subdir: pg,
     )
+else
+    _mixer = py.extension_module(
+        '_sdl3_mixer_c',
+        '_sdl3_mixer_c.c',
+        c_args: warnings_error,
+        dependencies: pg_base_deps + sdl_mixer_dep,
+        install: true,
+        subdir: pg,
+    )
+endif
 endif
 
 if freetype_dep.found()
@@ -464,13 +459,11 @@ if freetype_dep.found()
             'freetype/ft_unicode.c',
             '_freetype.c',
         ],
-        c_args: warnings_error + warnings_temp_freetype,
+        c_args: warnings_error,
         dependencies: pg_base_deps + freetype_dep,
         install: true,
         subdir: pg,
     )
-endif
-
 endif
 
 if portmidi_dep.found()
@@ -483,3 +476,5 @@ if portmidi_dep.found()
         subdir: pg,
     )
 endif
+
+endif # regular build

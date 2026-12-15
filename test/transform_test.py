@@ -1,13 +1,25 @@
-import unittest
+import itertools
 import os
 import platform
-
-from pygame.tests import test_utils
-from pygame.tests.test_utils import example_path
+import unittest
 
 import pygame
 import pygame.transform
 from pygame.locals import *
+from pygame.tests import test_utils
+from pygame.tests.test_utils import example_path
+
+
+def surfaces_have_same_pixels(surf1, surf2):
+    if surf1.get_size() != surf2.get_size():
+        return False
+
+    for row in range(surf1.get_height()):
+        for col in range(surf1.get_width()):
+            if surf1.get_at((col, row)) != surf2.get_at((col, row)):
+                return False
+
+    return True
 
 
 def show_image(s, images=[]):
@@ -173,6 +185,44 @@ class TransformModuleTest(unittest.TestCase):
         s3 = s.copy()
         self.assertEqual(s.get_alpha(), s3.get_alpha())
         self.assertEqual(s.get_alpha(), s2.get_alpha())
+
+    def test_scale__palette(self):
+        """see if palette information from source is kept.
+
+        Test for newsurf_fromsurf regression reported in
+        https://github.com/pygame-community/pygame-ce/issues/3463"""
+
+        s = pygame.Surface((32, 32), depth=8)
+        s.fill("red", [0, 0, 32, 16])
+        s.fill("purple", [0, 16, 32, 16])
+        self.assertTrue(len(s.get_palette()) > 0)
+
+        s2 = pygame.transform.scale(s, (64, 64))
+        self.assertEqual(s.get_palette()[0], s2.get_palette()[0])
+        self.assertEqual(s.get_at_mapped((0, 0)), s2.get_at_mapped((0, 0)))
+        self.assertEqual(s.get_at_mapped((0, 17)), s2.get_at_mapped((0, 35)))
+
+        # Also test with a custom palette to make sure the output doesn't just
+        # have a default palette.
+        s = pygame.Surface((32, 32), depth=8)
+        s.set_palette(
+            [
+                pygame.Color("red"),
+                pygame.Color("purple"),
+                pygame.Color("gold"),
+                pygame.Color("blue"),
+                pygame.Color("lightgreen"),
+            ]
+        )
+        s.fill("red", [0, 0, 32, 16])
+        s.fill("purple", [0, 16, 32, 16])
+        self.assertTrue(len(s.get_palette()) > 0)
+
+        s2 = pygame.transform.scale(s, (64, 64))
+        self.assertEqual(s.get_palette()[0], s2.get_palette()[0])
+        self.assertEqual(s.get_palette(), s2.get_palette())
+        self.assertEqual(s.get_at_mapped((0, 0)), s2.get_at_mapped((0, 0)))
+        self.assertEqual(s.get_at_mapped((0, 17)), s2.get_at_mapped((0, 35)))
 
     def test_scale__destination(self):
         """see if the destination surface can be passed in to use."""
@@ -525,6 +575,32 @@ class TransformModuleTest(unittest.TestCase):
         for x in range(20):
             for y in range(20):
                 self.assertEqual(surface.get_at((x, y)), test_surface.get_at((x, y)))
+
+    def test_solid_overlay_zero_surfaces(self):
+        # zero surfaces here means surfaces for which one or both of width and height have a value of 0
+
+        for size, flags, depth, keep_alpha in itertools.product(
+            [(0, 0), (0, 1), (0, 42), (1, 0), (42, 0)],  # surface size
+            [pygame.SRCALPHA, 0],  # surface flags
+            [32, 16, None],  # surface depth
+            [True, False],  # keep alpha
+        ):
+            with self.subTest(
+                size=size, flags=flags, depth=depth, keep_alpha=keep_alpha
+            ):
+                if depth is None:
+                    surface = pygame.Surface(size, flags=flags)
+                else:
+                    surface = pygame.Surface(size, flags=flags, depth=depth)
+
+                self.assertEqual(
+                    pygame.transform.solid_overlay(
+                        surface,
+                        "white",
+                        keep_alpha=keep_alpha,
+                    ).size,
+                    size,
+                )
 
     def test_grayscale_simd_assumptions(self):
         # The grayscale SIMD algorithm relies on the destination surface pitch
@@ -905,6 +981,35 @@ class TransformModuleTest(unittest.TestCase):
 
         self.assertEqual(result.get_at((0, 0)), diff_color)
 
+    def test_threshold_set_color_24bit(self):
+        """set_color channels must round-trip correctly on both RGB24 and BGR24 surfaces.
+
+        On little-endian systems, SDL_PIXELFORMAT_RGB24 has Rmask=0xFF (R at byte 0)
+        and SDL_PIXELFORMAT_BGR24 has Rmask=0xFF0000 (R at byte 2).  The old
+        _set_at_pixels code assumed the_color was always packed 0x00RRGGBB, which
+        happened to be correct for BGR24 but swapped R and B for RGB24.
+        """
+        masks_and_names = [
+            ((0xFF, 0xFF00, 0xFF0000, 0), "RGB24"),
+            ((0xFF0000, 0xFF00, 0xFF, 0), "BGR24"),
+        ]
+        set_color = (255, 0, 0)
+        for masks, name in masks_and_names:
+            with self.subTest(format=name):
+                surf = pygame.Surface((4, 4), depth=24, masks=masks)
+                surf.fill((0, 0, 0))
+                result = pygame.Surface((4, 4), depth=24, masks=masks)
+                pygame.transform.threshold(
+                    dest_surface=result,
+                    surface=surf,
+                    search_color=(0, 0, 0),
+                    threshold=(1, 1, 1),
+                    set_color=set_color,
+                    set_behavior=1,
+                    inverse_set=True,
+                )
+                self.assertEqual(result.get_at((0, 0))[:3], set_color)
+
     def test_threshold__uneven_colors(self):
         (w, h) = size = (16, 16)
 
@@ -1220,6 +1325,39 @@ class TransformModuleTest(unittest.TestCase):
         finally:
             pygame.display.quit()
 
+    def test_laplacian__cross_format(self):
+        # Regression: laplacian used to map the filtered RGB with the source
+        # format and write the bytes directly into the destination, which
+        # swapped channels when the surfaces had the same bytes-per-pixel
+        # (so the size check passed) but different channel layouts.
+        SIZE = 32
+        # RGBA layout for the source (R at the low byte).
+        s1 = pygame.Surface(
+            (SIZE, SIZE),
+            0,
+            32,
+            masks=(0xFF, 0xFF00, 0xFF0000, 0xFF000000),
+        )
+        s1.fill((10, 10, 70))
+        pygame.draw.line(s1, (255, 0, 0), (3, 10), (20, 20))
+        pygame.draw.line(s1, (255, 0, 0), (0, 31), (31, 31))
+
+        # BGRA layout for the destination — different channel order.
+        s2 = pygame.Surface(
+            (SIZE, SIZE),
+            0,
+            32,
+            masks=(0xFF0000, 0xFF00, 0xFF, 0xFF000000),
+        )
+        pygame.transform.laplacian(s1, s2)
+
+        # Compare RGB only; the alpha channel is also laplacian-filtered
+        # and isn't relevant to the channel-order bug under test.
+        self.assertEqual(s2.get_at((0, 0))[:3], (0, 0, 0))
+        self.assertEqual(s2.get_at((3, 10))[:3], (255, 0, 0))
+        self.assertEqual(s2.get_at((0, 31))[:3], (255, 0, 0))
+        self.assertEqual(s2.get_at((31, 31))[:3], (255, 0, 0))
+
     def test_average_surfaces(self):
         """ """
 
@@ -1450,6 +1588,39 @@ class TransformModuleTest(unittest.TestCase):
         for pt, color in gradient:
             self.assertTrue(s.get_at(pt) == color)
 
+    def test_rotate_after_convert_regression(self):
+        # Tests a regression found from https://github.com/pygame-community/pygame-ce/pull/3314
+        # Reported in https://github.com/pygame-community/pygame-ce/issues/3463
+
+        pygame.display.set_mode((1, 1))
+
+        output1 = pygame.transform.rotate(
+            pygame.image.load(
+                os.path.join(
+                    os.path.abspath(os.path.dirname(__file__)),
+                    "../examples/data/alien1.png",
+                )
+            ).convert_alpha(),
+            180,
+        )
+        output2 = pygame.transform.rotate(
+            pygame.image.load(
+                os.path.join(
+                    os.path.abspath(os.path.dirname(__file__)),
+                    "../examples/data/alien1.png",
+                )
+            ),
+            180,
+        ).convert_alpha()
+
+        for x in range(50):
+            for y in range(50):
+                color1 = pygame.Color(output1.get_at((x, y)))
+                color2 = pygame.Color(output2.get_at((x, y)))
+                self.assertEqual(color1, color2)
+
+        pygame.quit()
+
     def test_scale2x(self):
         # __doc__ (as of 2008-06-25) for pygame.transform.scale2x:
 
@@ -1488,7 +1659,7 @@ class TransformModuleTest(unittest.TestCase):
 
     def test_get_smoothscale_backend(self):
         filter_type = pygame.transform.get_smoothscale_backend()
-        self.assertTrue(filter_type in ["GENERIC", "MMX", "SSE", "SSE2", "NEON"])
+        self.assertIn(filter_type, ["GENERIC", "SSE2", "NEON"])
         # It would be nice to test if a non-generic type corresponds to an x86
         # processor. But there is no simple test for this. platform.machine()
         # returns process version specific information, like 'i686'.
@@ -1521,24 +1692,14 @@ class TransformModuleTest(unittest.TestCase):
 
         self.assertRaises(TypeError, change)
 
-        # Unsupported type, if possible.
-        if original_type == "GENERIC":
+        # Removed legacy backends are no longer recognized.
+        for removed in ("MMX", "SSE"):
+            with self.assertRaises(ValueError):
+                pygame.transform.set_smoothscale_backend(removed)
 
-            def change():
-                pygame.transform.set_smoothscale_backend("SSE")
-
-            self.assertRaises(ValueError, change)
         # Should be back where we started.
         filter_type = pygame.transform.get_smoothscale_backend()
         self.assertEqual(filter_type, original_type)
-
-        try:
-            with self.assertWarns(DeprecationWarning):
-                pygame.transform.set_smoothscale_backend("MMX")
-            with self.assertWarns(DeprecationWarning):
-                pygame.transform.set_smoothscale_backend("SSE")
-        except ValueError:
-            pass  # Backends not supported on this CPU, also valid
 
     def test_chop(self):
         original_surface = pygame.Surface((20, 20))
@@ -1695,6 +1856,34 @@ class TransformModuleTest(unittest.TestCase):
             pygame.Surface((10, 10), depth=8),
         )
 
+    def test_invert__palette(self):
+        """see if palette information from source is kept.
+
+        Test for newsurf_fromsurf regression reported in
+        https://github.com/pygame-community/pygame-ce/issues/3463"""
+
+        s = pygame.Surface((32, 32), depth=8)
+        s.set_palette([pygame.Color("orange") for _ in range(256)])
+        s.set_palette(
+            [
+                pygame.Color("red"),
+                pygame.Color("purple"),
+                pygame.Color("gold"),
+                pygame.Color("blue"),
+                pygame.Color("lightgreen"),
+            ]
+        )
+        s.fill("red", [0, 0, 32, 16])
+        s.fill("blue", [0, 16, 32, 16])
+        self.assertTrue(len(s.get_palette()) > 0)
+
+        s2 = pygame.transform.invert(s)
+        self.assertEqual(s.get_palette()[0], s2.get_palette()[0])
+        self.assertEqual(s.get_palette(), s2.get_palette())
+
+        self.assertEqual(s2.get_at((0, 0)), pygame.Color("lightgreen"))
+        self.assertEqual(s2.get_at((0, 17)), pygame.Color("gold"))
+
     def test_smoothscale(self):
         """Tests the stated boundaries, sizing, and color blending of smoothscale function"""
         # __doc__ (as of 2008-08-02) for pygame.transform.smoothscale:
@@ -1707,9 +1896,8 @@ class TransformModuleTest(unittest.TestCase):
         # Uses one of two different algorithms for scaling each dimension of
         # the input surface as required.  For shrinkage, the output pixels are
         # area averages of the colors they cover.  For expansion, a bilinear
-        # filter is used. For the amd64 and i686 architectures, optimized MMX
-        # routines are included and will run much faster than other machine
-        # types. The size is a 2 number sequence for (width, height). This
+        # filter is used. SIMD (SSE2/NEON) accelerated routines are used
+        # where available. The size is a 2 number sequence for (width, height). This
         # function only works for 24-bit or 32-bit surfaces.  An exception
         # will be thrown if the input surface bit depth is less than 24.
         #
@@ -1760,6 +1948,42 @@ class TransformModuleTest(unittest.TestCase):
                 smaller_surface.get_at(((k // 2), 0)), pygame.Color(127, 127, 127)
             )
             self.assertEqual(smaller_surface.get_size(), (k, 1))
+
+    def test_pixelate(self):
+        """Test pygame.transform.pixelate"""
+        # test that pixelating the original with a pixel_size of 1 yields the original back
+        data_fname = example_path("data")
+        path = os.path.join(data_fname, "alien3.png")
+        image = pygame.image.load(path)  # Get an indexed surface.
+
+        no_change = pygame.transform.pixelate(image, 1)
+
+        self.assertTrue(surfaces_have_same_pixels(image, no_change))
+
+        # test that pixelating a square image with a pixel_size equal to the side length
+        # yields a surface of a single color, which is the average of the surf
+        square = pygame.transform.scale(image, (50, 50))
+        square_pixelated = pygame.transform.pixelate(square, 50)
+        square_resized = pygame.transform.scale(
+            pygame.transform.scale(square, (1, 1)), square.get_size()
+        )
+
+        self.assertTrue(surfaces_have_same_pixels(square_pixelated, square_resized))
+
+        # test a variety of arguments raise an exception
+        for arg in (0, -1):
+            with self.assertRaises(ValueError, msg=f"Running with pixel_size = {arg}"):
+                pygame.transform.pixelate(image, arg)
+
+        for arg in (-1_000_000_000_000_000_000, 1_000_000_000_000_000_000):
+            with self.assertRaises(
+                OverflowError, msg=f"Running with pixel_size = {arg}"
+            ):
+                pygame.transform.pixelate(image, arg)
+
+        for arg in ("one", 1.0, None):
+            with self.assertRaises(TypeError, msg=f"Running with pixel_size = {arg}"):
+                pygame.transform.pixelate(image, arg)
 
 
 class TransformDisplayModuleTest(unittest.TestCase):
@@ -1909,7 +2133,7 @@ class TransformDisplayModuleTest(unittest.TestCase):
 
     def test_flip(self):
         """honors the set_color key on the returned surface from flip."""
-        image_loaded = pygame.image.load(example_path("data/chimp.png"))
+        image_loaded = pygame.image.load(example_path("data/chimp.webp"))
 
         image = pygame.Surface(image_loaded.get_size(), 0, 32)
         image.blit(image_loaded, (0, 0))
@@ -1953,7 +2177,7 @@ class TransformDisplayModuleTest(unittest.TestCase):
 
     def test_flip_alpha(self):
         """returns a surface with the same properties as the input."""
-        image_loaded = pygame.image.load(example_path("data/chimp.png"))
+        image_loaded = pygame.image.load(example_path("data/chimp.webp"))
 
         image_alpha = pygame.Surface(image_loaded.get_size(), pygame.SRCALPHA, 32)
         image_alpha.blit(image_loaded, (0, 0))
