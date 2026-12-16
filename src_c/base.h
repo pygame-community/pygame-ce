@@ -183,9 +183,6 @@ int
 pg_TwoFloatsFromObj(PyObject *obj, float *val1, float *val2);
 static inline int
 pg_DoubleFromObj(PyObject *obj, double *val);
-/*Assumes obj is a Sequence, internal or conscious use only*/
-static inline int
-_pg_DoubleFromObjIndex(PyObject *obj, int index, double *val);
 static inline int
 pg_TwoDoublesFromObj(PyObject *obj, double *val1, double *val2);
 static inline int
@@ -233,14 +230,11 @@ pgObject_getRectHelper(PyObject *rect, PyObject *const *args, Py_ssize_t nargs,
                             "get_%s only accepts keyword arguments", type);
     }
 
-    if (rect && kwnames) {
-        Py_ssize_t i, sequence_len;
-        PyObject **sequence_items;
-        sequence_items = PySequence_Fast_ITEMS(kwnames);
-        sequence_len = PyTuple_GET_SIZE(kwnames);
-
-        for (i = 0; i < sequence_len; ++i) {
-            if ((PyObject_SetAttr(rect, sequence_items[i], args[i]) == -1)) {
+    if (rect != NULL && kwnames != NULL) {
+        PyObject **names = PySequence_Fast_ITEMS(kwnames);
+        Py_ssize_t length = PyTuple_GET_SIZE(kwnames);
+        for (Py_ssize_t i = 0; i < length; ++i) {
+            if (PyObject_SetAttr(rect, names[i], args[i]) == -1) {
                 Py_DECREF(rect);
                 return NULL;
             }
@@ -256,94 +250,79 @@ pg_DoubleFromObj(PyObject *obj, double *val)
         *val = PyFloat_AS_DOUBLE(obj);
         return 1;
     }
-
     *val = (double)PyLong_AsLong(obj);
-    if (PyErr_Occurred()) {
+    if (*val == -1.0 && PyErr_Occurred()) {
         PyErr_Clear();
         return 0;
     }
-
     return 1;
 }
 
-/*Assumes obj is a Sequence, internal or conscious use only*/
+/* seq must be a Sequence (PySequence_Check). Internal use only. */
 static inline int
-_pg_DoubleFromObjIndex(PyObject *obj, int index, double *val)
+_pg_DoubleFromSeqIndex(PyObject *seq, int index, double *val)
 {
-    int result = 0;
-
-    PyObject *item = PySequence_ITEM(obj, index);
-    if (!item) {
+    PyObject *item = PySequence_ITEM(seq, index);
+    if (item == NULL) {
         PyErr_Clear();
         return 0;
     }
-    result = pg_DoubleFromObj(item, val);
+    int ret = pg_DoubleFromObj(item, val);
     Py_DECREF(item);
-
-    return result;
+    return ret;
 }
 
 static inline int
 pg_TwoDoublesFromObj(PyObject *obj, double *val1, double *val2)
 {
     Py_ssize_t length;
-    /*Faster path for tuples and lists*/
+    /* Faster path for tuples and lists */
     if (pgSequenceFast_Check(obj)) {
         length = PySequence_Fast_GET_SIZE(obj);
-        PyObject **f_arr = PySequence_Fast_ITEMS(obj);
+        PyObject **items = PySequence_Fast_ITEMS(obj);
         if (length == 2) {
-            if (!pg_DoubleFromObj(f_arr[0], val1) ||
-                !pg_DoubleFromObj(f_arr[1], val2)) {
-                return 0;
-            }
+            return pg_DoubleFromObj(items[0], val1) &&
+                   pg_DoubleFromObj(items[1], val2);
         }
-        else if (length == 1) {
-            /* Handle case of ((x, y), ) 'nested sequence' */
-            return pg_TwoDoublesFromObj(f_arr[0], val1, val2);
-        }
-        else {
-            return 0;
+        if (length == 1) {
+            /* Handle case of ((x, y),) 'nested sequence' */
+            return pg_TwoDoublesFromObj(items[0], val1, val2);
         }
     }
     else if (PySequence_Check(obj)) {
-        length = PySequence_Length(obj);
+        length = PySequence_Size(obj);
         if (length == 2) {
-            if (!_pg_DoubleFromObjIndex(obj, 0, val1)) {
-                return 0;
-            }
-            if (!_pg_DoubleFromObjIndex(obj, 1, val2)) {
-                return 0;
-            }
+            return _pg_DoubleFromSeqIndex(obj, 0, val1) &&
+                   _pg_DoubleFromSeqIndex(obj, 1, val2);
         }
-        else if (length == 1 && !PyUnicode_Check(obj)) {
-            /* Handle case of ((x, y), ) 'nested sequence' */
-            PyObject *tmp = PySequence_ITEM(obj, 0);
-            int ret = pg_TwoDoublesFromObj(tmp, val1, val2);
-            Py_DECREF(tmp);
+        if (length == 1 && !PyUnicode_Check(obj)) {
+            /* Handle case of ((x, y),) 'nested sequence' */
+            PyObject *item = PySequence_ITEM(obj, 0);
+            if (item == NULL) {
+                PyErr_Clear();
+                return 0;
+            }
+            int ret = pg_TwoDoublesFromObj(item, val1, val2);
+            Py_DECREF(item);
             return ret;
         }
-        else {
+        if (length == -1) {
             PyErr_Clear();
-            return 0;
         }
     }
-    else {
-        return 0;
-    }
-
-    return 1;
+    return 0;
 }
 
 static inline int
 pg_TwoDoublesFromFastcallArgs(PyObject *const *args, Py_ssize_t nargs,
                               double *val1, double *val2)
 {
-    if (nargs == 1 && pg_TwoDoublesFromObj(args[0], val1, val2)) {
-        return 1;
+    if (nargs == 1) {
+        return pg_TwoDoublesFromObj(args[0], val1, val2);
     }
-    else if (nargs == 2 && pg_DoubleFromObj(args[0], val1) &&
-             pg_DoubleFromObj(args[1], val2)) {
-        return 1;
+    if (nargs == 2) {
+        return pg_DoubleFromObj(args[0], val1) &&
+               pg_DoubleFromObj(args[1], val2);
     }
     return 0;
 }
