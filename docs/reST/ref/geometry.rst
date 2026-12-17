@@ -767,3 +767,18 @@
          .. versionadded:: 2.5.6
 
       .. ## Line.project ##
+
+   .. method:: collidepoint
+
+         | :sl:`tests if a point is on the line`
+         | :sg:`collidepoint((x, y), /) -> bool`
+         | :sg:`collidepoint(x, y, /) -> bool`
+         | :sg:`collidepoint(vector2, /) -> bool`
+
+         Returns `True` if the given point is on this `Line` (end points included), `False` otherwise.
+         It takes a tuple of (x, y) coordinates, two separate x and y coordinates, or a `Vector2`
+         object as its argument.
+
+         .. versionadded:: 3.0.0
+
+      .. ## Line.collidepoint ##

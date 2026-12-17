@@ -60,6 +60,23 @@ pgCollision_RectCircle(double rx, double ry, double rw, double rh,
 }
 
 static inline int
+pgCollision_LinePoint(pgLineBase *line, double Cx, double Cy)
+{
+    double dx = line->ax - Cx;
+    double dy = line->ay - Cy;
+    double dx2 = line->bx - Cx;
+    double dy2 = line->by - Cy;
+    double dx3 = line->ax - line->bx;
+    double dy3 = line->ay - line->by;
+
+    double d = sqrt(dx * dx + dy * dy) + sqrt(dx2 * dx2 + dy2 * dy2);
+    double d3 = sqrt(dx3 * dx3 + dy3 * dy3);
+
+    double width = 0.000001;
+    return d >= d3 - width && d <= d3 + width;
+}
+
+static inline int
 pgIntersection_CircleCircle(pgCircleBase *A, pgCircleBase *B,
                             double *intersections)
 {

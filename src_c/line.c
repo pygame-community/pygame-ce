@@ -293,6 +293,20 @@ pg_line_project(pgLineObject *self, PyObject *args, PyObject *kwnames)
     return _line_project_helper(&pgLine_AsLine(self), point, clamp);
 }
 
+static PyObject *
+pg_line_collidepoint(pgLineObject *self, PyObject *const *args,
+                     Py_ssize_t nargs)
+{
+    double px, py;
+
+    if (!pg_TwoDoublesFromFastcallArgs(args, nargs, &px, &py)) {
+        return RAISE(PyExc_TypeError,
+                     "Line.collidepoint requires a point or PointLike object");
+    }
+
+    return PyBool_FromLong(pgCollision_LinePoint(&self->line, px, py));
+}
+
 static struct PyMethodDef pg_line_methods[] = {
     {"__copy__", (PyCFunction)pg_line_copy, METH_NOARGS, DOC_LINE_COPY},
     {"copy", (PyCFunction)pg_line_copy, METH_NOARGS, DOC_LINE_COPY},
@@ -307,6 +321,8 @@ static struct PyMethodDef pg_line_methods[] = {
      DOC_LINE_SCALEIP},
     {"project", (PyCFunction)pg_line_project, METH_VARARGS | METH_KEYWORDS,
      DOC_LINE_PROJECT},
+    {"collidepoint", (PyCFunction)pg_line_collidepoint, METH_FASTCALL,
+     DOC_LINE_COLLIDEPOINT},
     {NULL, NULL, 0, NULL}};
 
 static PyObject *
