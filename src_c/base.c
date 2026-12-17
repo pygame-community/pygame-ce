@@ -389,9 +389,6 @@ int
 pg_IntFromObj(PyObject *obj, int *val)
 {
     if (PyFloat_Check(obj)) {
-        /* Python3.8 complains with deprecation warnings if we pass
-         * floats to PyLong_AsLong.
-         */
         *val = (int)PyFloat_AS_DOUBLE(obj);
     }
     else {
@@ -405,80 +402,58 @@ pg_IntFromObj(PyObject *obj, int *val)
 }
 
 int
-pg_IntFromObjIndex(PyObject *obj, int _index, int *val)
+pg_IntFromObjIndex(PyObject *obj, int index, int *val)
 {
-    int result = 0;
-    PyObject *item = PySequence_GetItem(obj, _index);
-
-    if (!item) {
+    PyObject *item = PySequence_GetItem(obj, index);
+    if (item == NULL) {
         PyErr_Clear();
         return 0;
     }
-    result = pg_IntFromObj(item, val);
+    int ret = pg_IntFromObj(item, val);
     Py_DECREF(item);
-    return result;
+    return ret;
 }
 
 int
 pg_TwoIntsFromObj(PyObject *obj, int *val1, int *val2)
 {
-    // First, lets check the size. This returns -1 if invalid and may set an
-    // error.
-    Py_ssize_t obj_size = PySequence_Size(obj);
+    Py_ssize_t length = PySequence_Size(obj);
 
     // If the object is a tuple of one element, try that one element.
-    if (obj_size == 1 && PyTuple_Check(obj)) {
+    if (length == 1 && PyTuple_Check(obj)) {
         return pg_TwoIntsFromObj(PyTuple_GET_ITEM(obj, 0), val1, val2);
     }
 
-    // Otherwise lets make sure this is a legit sequence and has two elements.
-    // Some objects can passing PySequence_Size but fail PySequence_Check
-    // (like sets)
-    if (obj_size != 2 || !PySequence_Check(obj)) {
-        PyErr_Clear();  // Clear the potential error from PySequence_Size
+    // Must be a sequence of length 2
+    if (length != 2 || !PySequence_Check(obj)) {
+        if (length == -1) {
+            PyErr_Clear();
+        }
         return 0;
     }
 
-    // Now we can extract the items, using this macro because we know
-    // obj is a PySequence.
     PyObject *item1 = PySequence_ITEM(obj, 0);
-    PyObject *item2 = PySequence_ITEM(obj, 1);
-
-    // If either item is NULL lets get out of here
-    if (item1 == NULL || item2 == NULL) {
-        Py_XDECREF(item1);
-        Py_XDECREF(item2);
+    if (item1 == NULL) {
         PyErr_Clear();
         return 0;
     }
-
-    // Fastest way to extract numbers I tested (in Python 3.13) is to extract
-    // Python floats as doubles with the below macro, and get everything else
-    // through PyLong_AsLong, using C casting to turn into the final type.
-    if (PyFloat_Check(item1)) {
-        *val1 = (int)PyFloat_AS_DOUBLE(item1);
-    }
-    else {
-        *val1 = PyLong_AsLong(item1);
-    }
-
-    if (PyFloat_Check(item2)) {
-        *val2 = (int)PyFloat_AS_DOUBLE(item2);
-    }
-    else {
-        *val2 = PyLong_AsLong(item2);
-    }
-
-    // This catches the case where either of the PyLong_AsLong's failed
-    if ((*val1 == -1 || *val2 == -1) && PyErr_Occurred()) {
-        PyErr_Clear();
+    if (!pg_IntFromObj(item1, val1)) {
         Py_DECREF(item1);
+        return 0;
+    }
+    Py_DECREF(item1);
+
+    PyObject *item2 = PySequence_ITEM(obj, 1);
+    if (item2 == NULL) {
+        PyErr_Clear();
+        return 0;
+    }
+    if (!pg_IntFromObj(item2, val2)) {
         Py_DECREF(item2);
         return 0;
     }
-
-    Py_DECREF(item1);
     Py_DECREF(item2);
+
     return 1;
 }
 
@@ -499,133 +474,106 @@ pg_FloatFromObj(PyObject *obj, float *val)
 }
 
 int
-pg_FloatFromObjIndex(PyObject *obj, int _index, float *val)
+pg_FloatFromObjIndex(PyObject *obj, int index, float *val)
 {
-    int result = 0;
-    PyObject *item = PySequence_GetItem(obj, _index);
-
-    if (!item) {
+    PyObject *item = PySequence_GetItem(obj, index);
+    if (item == NULL) {
         PyErr_Clear();
         return 0;
     }
-    result = pg_FloatFromObj(item, val);
+    int ret = pg_FloatFromObj(item, val);
     Py_DECREF(item);
-    return result;
+    return ret;
 }
 
 int
 pg_TwoFloatsFromObj(PyObject *obj, float *val1, float *val2)
 {
-    // First, lets check the size. This returns -1 if invalid and may set an
-    // error.
-    Py_ssize_t obj_size = PySequence_Size(obj);
+    Py_ssize_t length = PySequence_Size(obj);
 
     // If the object is a tuple of one element, try that one element.
-    if (obj_size == 1 && PyTuple_Check(obj)) {
+    if (length == 1 && PyTuple_Check(obj)) {
         return pg_TwoFloatsFromObj(PyTuple_GET_ITEM(obj, 0), val1, val2);
     }
 
-    // Otherwise lets make sure this is a legit sequence and has two elements.
-    // Some objects can passing PySequence_Size but fail PySequence_Check
-    // (like sets)
-    if (obj_size != 2 || !PySequence_Check(obj)) {
-        PyErr_Clear();  // Clear the potential error from PySequence_Size
+    // Must be a sequence of length 2
+    if (length != 2 || !PySequence_Check(obj)) {
+        if (length == -1) {
+            PyErr_Clear();
+        }
         return 0;
     }
 
-    // Now we can extract the items, using this macro because we know
-    // obj is a PySequence.
     PyObject *item1 = PySequence_ITEM(obj, 0);
-    PyObject *item2 = PySequence_ITEM(obj, 1);
-
-    // If either item is NULL lets get out of here
-    if (item1 == NULL || item2 == NULL) {
-        Py_XDECREF(item1);
-        Py_XDECREF(item2);
+    if (item1 == NULL) {
         PyErr_Clear();
         return 0;
     }
-
-    // Fastest way to extract numbers I tested (in Python 3.13) is to extract
-    // Python floats as doubles with the below macro, and get everything else
-    // through PyLong_AsLong, using C casting to turn into the final type.
-    if (PyFloat_Check(item1)) {
-        *val1 = (float)PyFloat_AS_DOUBLE(item1);
-    }
-    else {
-        *val1 = (float)PyLong_AsLong(item1);
-    }
-
-    if (PyFloat_Check(item2)) {
-        *val2 = (float)PyFloat_AS_DOUBLE(item2);
-    }
-    else {
-        *val2 = (float)PyLong_AsLong(item2);
-    }
-
-    // This catches the case where either of the PyLong_AsLong's failed
-    if ((*val1 == -1.0f || *val2 == -1.0f) && PyErr_Occurred()) {
-        PyErr_Clear();
+    if (!pg_FloatFromObj(item1, val1)) {
         Py_DECREF(item1);
+        return 0;
+    }
+    Py_DECREF(item1);
+
+    PyObject *item2 = PySequence_ITEM(obj, 1);
+    if (item2 == NULL) {
+        PyErr_Clear();
+        return 0;
+    }
+    if (!pg_FloatFromObj(item2, val2)) {
         Py_DECREF(item2);
         return 0;
     }
-
-    Py_DECREF(item1);
     Py_DECREF(item2);
+
     return 1;
 }
 
 int
 pg_UintFromObj(PyObject *obj, Uint32 *val)
 {
-    if (PyNumber_Check(obj)) {
-        PyObject *longobj;
-
-        if (!(longobj = PyNumber_Long(obj))) {
-            PyErr_Clear();
-            return 0;
-        }
-        *val = (Uint32)PyLong_AsUnsignedLong(longobj);
-        Py_DECREF(longobj);
-        if (PyErr_Occurred()) {
-            PyErr_Clear();
-            return 0;
-        }
-        return 1;
+    if (!PyNumber_Check(obj)) {
+        return 0;
     }
-    return 0;
+    PyObject *long_obj = PyNumber_Long(obj);
+    if (long_obj == NULL) {
+        PyErr_Clear();
+        return 0;
+    }
+    if (PyLong_AsUInt32(long_obj, val) < 0) {
+        Py_DECREF(long_obj);
+        PyErr_Clear();
+        return 0;
+    }
+    Py_DECREF(long_obj);
+    return 1;
 }
 
 int
 pg_UintFromObjIndex(PyObject *obj, int _index, Uint32 *val)
 {
-    int result = 0;
     PyObject *item = PySequence_GetItem(obj, _index);
-
-    if (!item) {
+    if (item == NULL) {
         PyErr_Clear();
         return 0;
     }
-    result = pg_UintFromObj(item, val);
+    int ret = pg_UintFromObj(item, val);
     Py_DECREF(item);
-    return result;
+    return ret;
 }
 
 /* You probably want to use the pg_RGBAFromObjEx function instead of this. */
 int
 pg_RGBAFromObj(PyObject *obj, Uint8 *RGBA)
 {
-    Py_ssize_t length;
     Uint32 val;
-
     if (PyTuple_Check(obj) && PyTuple_Size(obj) == 1) {
         return pg_RGBAFromObj(PyTuple_GET_ITEM(obj, 0), RGBA);
     }
     if (!PySequence_Check(obj)) {
         return 0;
     }
-    length = PySequence_Length(obj);
+    Py_ssize_t length = PySequence_Size(obj);
     if (length < 3 || length > 4) {
         return 0;
     }
