@@ -35,6 +35,27 @@ class JoystickTypeTest(unittest.TestCase):
         """Check if pygame.Joystick is present and the correct type."""
         self.assertIs(pygame.Joystick, pygame.joystick.Joystick)
 
+    def test_send_effect(self):
+        """send_effect() takes a bytes-like object and returns a bool."""
+        self.assertTrue(hasattr(pygame.joystick.JoystickType, "send_effect"))
+        pygame.joystick.init()
+        try:
+            if pygame.joystick.get_count() == 0:
+                self.skipTest("No joystick connected")
+            joy = pygame.joystick.Joystick(0)
+            # most joysticks do not support custom effects: only check the type
+            self.assertIsInstance(joy.send_effect(b""), bool)
+            self.assertIsInstance(joy.send_effect(bytearray(4)), bool)
+            self.assertIsInstance(joy.send_effect([5, 0, 255]), bool)
+            with self.assertRaises(TypeError):
+                joy.send_effect("not bytes")
+            with self.assertRaises(TypeError):
+                joy.send_effect(42)
+            with self.assertRaises(ValueError):
+                joy.send_effect([0, 256])
+        finally:
+            pygame.joystick.quit()
+
 
 class JoystickModuleTest(unittest.TestCase):
     def test_get_init(self):
@@ -162,6 +183,47 @@ class JoystickInteractiveTest(unittest.TestCase):
                 pygame.joystick.Joystick(count)
 
         pygame.joystick.quit()
+
+    def test_send_effect_dualsense_interactive(self):
+        # Adaptive trigger effects of the PS5 DualSense, with the same packet
+        # layout used by SDL's test program (testcontroller.c): 47 bytes,
+        # right trigger effect at offset 10, left trigger effect at offset 21.
+        prompt(
+            "Please connect a PlayStation 5 DualSense controller (USB or "
+            "Bluetooth) before the joystick.send_effect() test."
+        )
+        pygame.joystick.init()
+        try:
+            joy = None
+            for i in range(pygame.joystick.get_count()):
+                candidate = pygame.joystick.Joystick(i)
+                if "dualsense" in candidate.get_name().lower():
+                    joy = candidate
+                    break
+            if joy is None:
+                self.skipTest("No DualSense controller connected")
+
+            def trigger_effect(effect):
+                data = [0] * 47
+                data[0] = 0x04 | 0x08  # modify right and left trigger effects
+                data[10 : 10 + len(effect)] = effect
+                data[21 : 21 + len(effect)] = effect
+                return data
+
+            resistance = [0x01, 0, 110]
+            clear = [0x05]
+
+            self.assertTrue(joy.send_effect(trigger_effect(resistance)))
+            response = question(
+                "Press L2 and R2: do the triggers now resist being pulled?"
+            )
+            self.assertTrue(joy.send_effect(trigger_effect(clear)))
+            self.assertTrue(response)
+            self.assertTrue(
+                question("Press L2 and R2 again: are the triggers back to normal?")
+            )
+        finally:
+            pygame.joystick.quit()
 
 
 ################################################################################

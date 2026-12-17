@@ -69,6 +69,19 @@ class ControllerTypeTest(unittest.TestCase):
         else:
             self.skipTest("No controller connected")
 
+    def test_send_effect(self):
+        self.assertTrue(hasattr(controller.Controller, "send_effect"))
+        c = self._get_first_controller()
+        if not c:
+            self.skipTest("No controller connected")
+        # most controllers do not support custom effects: only check the type
+        self.assertIsInstance(c.send_effect(b""), bool)
+        self.assertIsInstance(c.send_effect([5, 0, 255]), bool)
+        with self.assertRaises(TypeError):
+            c.send_effect("not bytes")
+        with self.assertRaises(ValueError):
+            c.send_effect([0, 256])
+
     def test__auto_init(self):
         if c := self._get_first_controller():
             self.assertTrue(c.get_init())
