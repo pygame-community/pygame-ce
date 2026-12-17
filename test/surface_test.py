@@ -206,6 +206,14 @@ class SurfaceTypeTest(unittest.TestCase):
         self.assertRaises(
             TypeError, pygame.Surface, (10, 10), 0, pygame.Surface((1, 1)), masks
         )
+
+        # an object that only defines __int__ is not an integer
+        class IntOnly:
+            def __int__(self):
+                return 32
+
+        self.assertRaises(TypeError, pygame.Surface, (10, 10), 0, IntOnly(), masks)
+
         # a number that is too big is a bad value, not a bad type
         self.assertRaises(ValueError, pygame.Surface, (10, 10), 0, 1 << 100, masks)
 
