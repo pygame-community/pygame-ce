@@ -779,6 +779,10 @@
          It takes either a `Line` object, two (x, y) points, or the four separate coordinates
          of the line's points as its argument.
 
+         Lines that touch at an end point, or that lie on the same straight line and overlap,
+         intersect too. The test is exact for the given coordinates, with no rounding errors.
+         Lines with infinite or NaN coordinates never intersect.
+
          .. versionadded:: 3.0.0
 
       .. ## Line.collideline ##
