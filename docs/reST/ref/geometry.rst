@@ -767,3 +767,22 @@
          .. versionadded:: 2.5.6
 
       .. ## Line.project ##
+
+   .. method:: collideline
+
+         | :sl:`tests if a line intersects with this line`
+         | :sg:`collideline(line, /) -> bool`
+         | :sg:`collideline((ax, ay), (bx, by), /) -> bool`
+         | :sg:`collideline(ax, ay, bx, by, /) -> bool`
+
+         Returns `True` if the given line intersects with this `Line`, `False` otherwise.
+         It takes either a `Line` object, two (x, y) points, or the four separate coordinates
+         of the line's points as its argument.
+
+         Lines that touch at an end point, or that lie on the same straight line and overlap,
+         intersect too. The test is exact for the given coordinates, with no rounding errors.
+         Lines with infinite or NaN coordinates never intersect.
+
+         .. versionadded:: 3.0.0
+
+      .. ## Line.collideline ##
