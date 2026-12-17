@@ -60,6 +60,32 @@ pgCollision_RectCircle(double rx, double ry, double rw, double rh,
 }
 
 static inline int
+pgCollision_LineLine(pgLineBase *A, pgLineBase *B)
+{
+    double x1_m_x2 = A->ax - A->bx;
+    double y3_m_y4 = B->ay - B->by;
+    double y1_m_y2 = A->ay - A->by;
+    double x3_m_x4 = B->ax - B->bx;
+
+    double den = x1_m_x2 * y3_m_y4 - y1_m_y2 * x3_m_x4;
+
+    if (!den) {
+        return 0;
+    }
+
+    double x1_m_x3 = A->ax - B->ax;
+    double y1_m_y3 = A->ay - B->ay;
+
+    double t1 = x1_m_x3 * y3_m_y4 - y1_m_y3 * x3_m_x4;
+    double t = t1 / den;
+
+    double u1 = x1_m_x2 * y1_m_y3 - y1_m_y2 * x1_m_x3;
+    double u = -(u1 / den);
+
+    return t >= 0 && t <= 1 && u >= 0 && u <= 1;
+}
+
+static inline int
 pgIntersection_CircleCircle(pgCircleBase *A, pgCircleBase *B,
                             double *intersections)
 {

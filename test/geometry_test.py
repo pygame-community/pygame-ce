@@ -2234,6 +2234,45 @@ class LineTypeTest(unittest.TestCase):
         projected_point = bad_line.project(test_bad_line_point)
         self.assertEqual(math.ceil(projected_point[0]), 0)
 
+    def test_meth_collideline_argtype(self):
+        """tests if the function correctly handles incorrect types as parameters"""
+        invalid_types = (None, [], "1", (1,), Vector2(1, 1), 1, Circle(0, 0, 1))
+
+        line = Line(0, 0, 10, 10)
+
+        for value in invalid_types:
+            with self.assertRaises(TypeError):
+                line.collideline(value)
+
+    def test_meth_collideline_argnum(self):
+        line = Line(0, 0, 10, 10)
+
+        # no params
+        with self.assertRaises(TypeError):
+            line.collideline()
+
+        # wrong number of params
+        for arg in ((1, 5), (1, 2, 3), (1, 2, 3, 4, 5), (line, line)):
+            with self.assertRaises(TypeError):
+                line.collideline(*arg)
+
+    def test_meth_collideline(self):
+        A = Line(0, 0, 1, 1)
+        B = Line(0, 1, 1, 0)
+
+        self.assertTrue(A.collideline(B))
+        self.assertTrue(A.collideline((0, 1), (1, 0)))
+        self.assertTrue(A.collideline(0, 1, 1, 0))
+        self.assertTrue(A.collideline((0, 1, 1, 0)))
+        self.assertFalse(A.collideline(A))
+        self.assertFalse(A.collideline(2, 0, 3, 1))
+
+        with self.assertRaises(TypeError):
+            A.collideline()
+
+        with self.assertRaises(TypeError):
+            A.collideline(1, 5)
+
     def test__str__(self):
         """Checks whether the __str__ method works correctly."""
         l_str = "Line((10.1, 10.2), (4.3, 56.4))"
