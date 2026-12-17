@@ -2234,6 +2234,74 @@ class LineTypeTest(unittest.TestCase):
         projected_point = bad_line.project(test_bad_line_point)
         self.assertEqual(math.ceil(projected_point[0]), 0)
 
+    def test_meth_collidepoint_argtype(self):
+        """tests if the function correctly handles incorrect types as parameters"""
+        invalid_types = (None, [], "1", (1,), Vector3(1, 1, 1), 1)
+
+        line = Line(0, 0, 10, 10)
+
+        for value in invalid_types:
+            with self.assertRaises(TypeError):
+                line.collidepoint(value)
+
+    def test_meth_collidepoint_argnum(self):
+        line = Line(0, 0, 10, 10)
+        args = [tuple(range(x)) for x in range(3, 13)]
+
+        # no params
+        with self.assertRaises(TypeError):
+            line.collidepoint()
+
+        # too many params
+        for arg in args:
+            with self.assertRaises(TypeError):
+                line.collidepoint(*arg)
+
+    def test_meth_collidepoint(self):
+        A = Line(0, 0, 1, 1)
+
+        self.assertTrue(A.collidepoint(0, 0))
+        self.assertTrue(A.collidepoint(0.5, 0.5))
+        self.assertTrue(A.collidepoint(1, 1))
+        self.assertFalse(A.collidepoint(-1, -1))
+        self.assertFalse(A.collidepoint(0.5, 0.6))
+        self.assertFalse(A.collidepoint(100, 5))
+
+        with self.assertRaises(TypeError):
+            A.collidepoint()
+
+        with self.assertRaises(TypeError):
+            A.collidepoint(1, 2, 3)
+
+    def test_meth_collidepoint_tolerance(self):
+        # points computed in floating point to be on the line collide
+        self.assertTrue(Line(0, 0, 1, 3).collidepoint(0.1, 0.3))
+
+        line = Line(1234.5, -987.25, 4321.125, 2468.75)
+        for i in range(101):
+            t = i / 100
+            point = (
+                line.ax + t * (line.bx - line.ax),
+                line.ay + t * (line.by - line.ay),
+            )
+            self.assertTrue(line.collidepoint(point), t)
+
+        # the tolerance doesn't grow with the length of the line
+        line = Line(0, 0, 10000, 0)
+        self.assertFalse(line.collidepoint(5000, 0.01))
+        self.assertFalse(line.collidepoint(10000.01, 0))
+
+    def test_meth_collidepoint_no_length(self):
+        line = Line(5, 5, 5, 5)
+
+        self.assertTrue(line.collidepoint(5, 5))
+        self.assertFalse(line.collidepoint(5, 6))
+        self.assertFalse(line.collidepoint(0, 0))
+
+    def test_meth_collidepoint_inf(self):
+        # a line with an infinite coordinate doesn't collide with every point
+        self.assertFalse(Line(0, 0, math.inf, 0).collidepoint(5, 100))
+
     def test__str__(self):
         """Checks whether the __str__ method works correctly."""
         l_str = "Line((10.1, 10.2), (4.3, 56.4))"
