@@ -62,7 +62,7 @@ jobs:
       #     path: ${{ github.workspace }}/pygame_mac_deps_${{ matrix.macarch }}
 
   build:
-    name: ${{ matrix.macarch }}
+    name: ${{ matrix.name || matrix.macarch }}
     needs: deps
     runs-on: ${{ matrix.os }}
     strategy:
@@ -70,7 +70,10 @@ jobs:
       matrix:
         include:
           - { macarch: arm64, os: macos-15 }
-          - { macarch: x86_64, os: macos-15 }
+          # The x86_64 PyPy wheel is built entirely under Rosetta and takes as long as
+          # the five CPython ones together, so it gets a runner of its own
+          - { macarch: x86_64, os: macos-15, skip: 'cp*', name: x86_64-pypy }
+          - { macarch: x86_64, os: macos-15, skip: 'pp*' }
 
     env:
       MAC_ARCH: ${{ matrix.macarch }}
@@ -79,6 +82,9 @@ jobs:
       MACOSX_DEPLOYMENT_TARGET: ${{ matrix.macarch == 'x86_64' && '10.11' || '11.0' }}
 
       CIBW_ARCHS: ${{ matrix.macarch }}
+
+      # Replaces pyproject.toml's skip, which removes nothing from the macOS builds
+      CIBW_SKIP: ${{ matrix.skip }}
 
       # Setup macOS dependencies
       CIBW_BEFORE_ALL: |
@@ -118,7 +124,7 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: macos-partial-${{ matrix.macarch }}
+          name: macos-partial-${{ matrix.name || matrix.macarch }}
           path: ./wheelhouse/*.whl
           compression-level: 0  # wheels are already zip files, no need for more compression
 
