@@ -60,20 +60,26 @@ pgCollision_RectCircle(double rx, double ry, double rw, double rh,
 }
 
 static inline int
-pgCollision_LinePoint(pgLineBase *line, double Cx, double Cy)
+pgCollision_LinePoint(pgLineBase *line, double px, double py)
 {
-    double dx = line->ax - Cx;
-    double dy = line->ay - Cy;
-    double dx2 = line->bx - Cx;
-    double dy2 = line->by - Cy;
-    double dx3 = line->ax - line->bx;
-    double dy3 = line->ay - line->by;
+    /* Points this close to the segment collide, so that points computed in
+     * floating point to lie on it still count */
+    const double epsilon = 1e-6;
 
-    double d = sqrt(dx * dx + dy * dy) + sqrt(dx2 * dx2 + dy2 * dy2);
-    double d3 = sqrt(dx3 * dx3 + dy3 * dy3);
+    const double abx = line->bx - line->ax, aby = line->by - line->ay;
+    const double apx = px - line->ax, apy = py - line->ay;
+    const double len_sqr = abx * abx + aby * aby;
 
-    double width = 0.000001;
-    return d >= d3 - width && d <= d3 + width;
+    /* Closest point of the segment to p, as a fraction of the way from a to
+     * b. A line with no length is just its a point. */
+    double t = 0.0;
+    if (len_sqr > 0.0) {
+        t = (apx * abx + apy * aby) / len_sqr;
+        t = (t < 0.0) ? 0.0 : ((t > 1.0) ? 1.0 : t);
+    }
+
+    const double dx = apx - t * abx, dy = apy - t * aby;
+    return dx * dx + dy * dy <= epsilon * epsilon;
 }
 
 static inline int

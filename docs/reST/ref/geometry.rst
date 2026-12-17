@@ -779,6 +779,9 @@
          It takes a tuple of (x, y) coordinates, two separate x and y coordinates, or a `Vector2`
          object as its argument.
 
+         To allow for floating point rounding, a point counts as on the line when it's within 1e-6
+         of it. A `Line` with no length collides only with points within 1e-6 of its `a` point.
+
          .. versionadded:: 3.0.0
 
       .. ## Line.collidepoint ##
