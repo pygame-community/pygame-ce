@@ -8,7 +8,6 @@ if plat == 'ios'
         'simd_surface_fill_sse2.c',
         'simd_transform_avx2.c',
         'simd_transform_sse2.c',
-        'scale_mmx.c',
     ]
 endif
 cython_files = [

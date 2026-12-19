@@ -38,15 +38,14 @@
 subprojects/*
 !subprojects/*.wrap
 
-# iOS/Android dependency builds: buildconfig/deps/mobile/build-mobile-deps.sh
-/build-deps
-
 # Other
 envdev*
 .virtualenv*
 *venv*
 anenv
+build
 dist
+wheelhouse
 .vagrant
 *.egg-info/
 *.so

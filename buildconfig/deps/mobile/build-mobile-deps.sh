@@ -8,8 +8,8 @@
 # (see [tool.cibuildwheel.ios] and [tool.cibuildwheel.android] in
 # pyproject.toml). The target is taken from CIBUILDWHEEL_BUILD_IDENTIFIER.
 #
-# Libraries are installed into build-deps/<os>_<arch>/prefix, and
-# build-deps/current is pointed at the most recently built target, so that the
+# Libraries are installed into build/deps/<os>_<arch>/prefix, and
+# build/deps/current is pointed at the most recently built target, so that the
 # pygame build can find the libraries (via pkg-config) at a fixed location.
 #
 # * On iOS, all libraries are built as static libraries, because an iOS app
@@ -31,19 +31,22 @@
 set -euo pipefail
 
 SDL2_VER=2.32.10
-IMG2_VER=2.8.12
-TTF2_VER=2.24.0
-MIX2_VER=2.8.2
-PNG_VER=1.6.58
-JPEG_VER=3.1.4.1
+# pygame-community fork of SDL_image
+IMG2_VER=2.8.13-pgce
+# SDL2_ttf and SDL2_mixer are built from commits on their SDL2 branches
+# (reporting 2.25.0 and 2.9.0 respectively); see ../base/sdl_libs.
+TTF2_VER=f7bde1e428c787287a8e3d9d57af52d2e7b3aadd
+MIX2_VER=14c5755bc282d3a4fd1f12d82c59dcb1b441302d
+PNG_VER=1.6.59
+JPEG_VER=3.2.1
 TIFF_VER=4.7.2
 WEBP_VER=1.6.0
-FREETYPE_VER=2.14.3
-HARFBUZZ_VER=14.3.0
+FREETYPE_VER=2.15.0
+HARFBUZZ_VER=15.1.0
 OGG_VER=1.3.6
 OPUS_VER=1.6.1
 OPUSFILE_VER=0.12
-XMP_VER=4.7.2
+XMP_VER=4.7.4
 WAVPACK_VER=5.9.0
 
 # CIBUILDWHEEL_BUILD_IDENTIFIER is {python}-{os}_{arch}, e.g.
@@ -55,7 +58,7 @@ CIBW_ARCH=${CIBW_OS_ARCH#*_}
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 PROJECT_DIR=$(cd "$SCRIPT_DIR/../../.." && pwd)
 BASE_DEPS_DIR=$(cd "$SCRIPT_DIR/../base" && pwd)
-BUILD_DEPS=$PROJECT_DIR/build-deps
+BUILD_DEPS=$PROJECT_DIR/build/deps
 DOWNLOADS=$BUILD_DEPS/downloads
 WORKDIR=$BUILD_DEPS/$CIBW_OS_ARCH
 PREFIX=$WORKDIR/prefix
@@ -172,6 +175,11 @@ export PKG_CONFIG=$(command -v pkgconf)
 export PKG_CONFIG_LIBDIR=$PREFIX/lib/pkgconfig
 export PKG_CONFIG_PATH=$PREFIX/lib/pkgconfig
 unset PKG_CONFIG_RELOCATE_PATHS
+# cibuildwheels' Android backend sets CMAKE_TOOLCHAIN_FILE; this
+# build file requires some additions. To avoid confusion over which
+# file is in effect (confusion which causes errors in CMake 4.5.*),
+# ensure the environment variable has been cleared.
+unset CMAKE_TOOLCHAIN_FILE
 
 CMAKE_FLAGS=(
     -G Ninja
@@ -267,11 +275,14 @@ cmake_build "$SRC/libwebp-$WEBP_VER" \
 end
 
 begin "freetype $FREETYPE_VER"
-fetch "https://github.com/pygame-community/pygame-ce/releases/download/2.1.3/freetype-$FREETYPE_VER.tar.gz"
+fetch "https://download.savannah.gnu.org/releases/freetype/freetype-$FREETYPE_VER.tar.gz"
 # freetype is built without harfbuzz (harfbuzz depends on freetype, and is
-# only used directly by SDL2_ttf).
+# only used directly by SDL2_ttf). Apple's HVF library is in the iOS SDK, but
+# freetype doesn't add it to freetype2.pc, so the static library can't be
+# linked; HVF support is disabled.
 cmake_build "$SRC/freetype-$FREETYPE_VER" \
     -DFT_DISABLE_HARFBUZZ=ON -DFT_DISABLE_BZIP2=ON -DFT_DISABLE_BROTLI=ON \
+    -DFT_DISABLE_HVF=ON \
     -DFT_REQUIRE_PNG=ON -DFT_REQUIRE_ZLIB=ON
 end
 
@@ -331,8 +342,8 @@ cmake_build "$SRC/SDL2-$SDL2_VER" \
 end
 
 begin "SDL2_image $IMG2_VER"
-fetch "https://github.com/libsdl-org/SDL_image/releases/download/release-$IMG2_VER/SDL2_image-$IMG2_VER.tar.gz"
-cmake_build "$SRC/SDL2_image-$IMG2_VER" \
+fetch "https://github.com/pygame-community/SDL_image/archive/refs/tags/$IMG2_VER.tar.gz" "SDL_image-$IMG2_VER.tar.gz"
+cmake_build "$SRC/SDL_image-$IMG2_VER" \
     -DSDL2IMAGE_VENDORED=OFF -DSDL2IMAGE_DEPS_SHARED=OFF -DSDL2IMAGE_SAMPLES=OFF \
     -DSDL2IMAGE_TESTS=OFF -DSDL2IMAGE_BACKEND_STB=OFF -DSDL2IMAGE_BACKEND_IMAGEIO=OFF \
     -DSDL2IMAGE_AVIF=OFF -DSDL2IMAGE_JXL=OFF -DSDL2IMAGE_TIF=ON -DSDL2IMAGE_WEBP=ON \
@@ -340,14 +351,14 @@ cmake_build "$SRC/SDL2_image-$IMG2_VER" \
 end
 
 begin "SDL2_ttf $TTF2_VER"
-fetch "https://github.com/libsdl-org/SDL_ttf/releases/download/release-$TTF2_VER/SDL2_ttf-$TTF2_VER.tar.gz"
-cmake_build "$SRC/SDL2_ttf-$TTF2_VER" \
+fetch "https://github.com/libsdl-org/SDL_ttf/archive/$TTF2_VER.tar.gz" "SDL_ttf-$TTF2_VER.tar.gz"
+cmake_build "$SRC/SDL_ttf-$TTF2_VER" \
     -DSDL2TTF_VENDORED=OFF -DSDL2TTF_HARFBUZZ=ON -DSDL2TTF_SAMPLES=OFF
 end
 
 begin "SDL2_mixer $MIX2_VER"
-fetch "https://github.com/libsdl-org/SDL_mixer/releases/download/release-$MIX2_VER/SDL2_mixer-$MIX2_VER.tar.gz"
-cmake_build "$SRC/SDL2_mixer-$MIX2_VER" \
+fetch "https://github.com/libsdl-org/SDL_mixer/archive/$MIX2_VER.tar.gz" "SDL_mixer-$MIX2_VER.tar.gz"
+cmake_build "$SRC/SDL_mixer-$MIX2_VER" \
     -DSDL2MIXER_VENDORED=OFF -DSDL2MIXER_DEPS_SHARED=OFF -DSDL2MIXER_SAMPLES=OFF \
     -DSDL2MIXER_CMD=OFF \
     -DSDL2MIXER_FLAC=ON -DSDL2MIXER_FLAC_DRFLAC=ON -DSDL2MIXER_FLAC_LIBFLAC=OFF \

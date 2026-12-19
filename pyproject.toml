@@ -57,9 +57,6 @@ pygame_ce = 'pygame.__briefcase.pygame_ce:PygameCEGuiBootstrap'
 requires = [
   "meson-python<=0.22.1",
   "meson<=1.12.1",
-  # There are no iOS ninja wheels; on iOS, ninja is installed on the build
-  # machine by buildconfig/deps/mobile/build-mobile-deps.sh.
-  "ninja<=1.13.2; sys_platform != 'ios'",
   "cython<=3.3.0",
   "sphinx<=8.2.3",
   "astroid<4.0.0",
@@ -124,11 +121,10 @@ test-command = ""  # TODO: figure out how to test
 # audio drivers, by buildconfig/mobile_test.py.
 [tool.cibuildwheel.ios]
 build-frontend = "build"  # uv doesn't support iOS
-# Tools are provided by build-mobile-deps.sh, inside the build venv.
 xbuild-tools = []
 before-build = "bash buildconfig/deps/mobile/build-mobile-deps.sh"
 # In a cross build, meson only finds pkg-config through PKG_CONFIG.
-environment = { PKG_CONFIG = "pkgconf", PKG_CONFIG_PATH = "$(pwd)/build-deps/current/prefix/lib/pkgconfig", PKG_CONFIG_LIBDIR = "$(pwd)/build-deps/current/prefix/lib/pkgconfig" }
+environment = { PKG_CONFIG = "pkgconf", PKG_CONFIG_PATH = "$(pwd)/build/deps/current/prefix/lib/pkgconfig", PKG_CONFIG_LIBDIR = "$(pwd)/build/deps/current/prefix/lib/pkgconfig" }
 config-settings = { setup-args = ["-Derror_on_warns=true", "-Derror_docs_missing=true", "-Dmidi=disabled"] }
 test-sources = ["buildconfig/mobile_test.py"]
 test-requires = []
@@ -137,7 +133,7 @@ test-command = "python -m buildconfig.mobile_test"
 [tool.cibuildwheel.android]
 build-frontend = "build"
 before-build = "bash buildconfig/deps/mobile/build-mobile-deps.sh"
-environment = { PKG_CONFIG_PATH = "$(pwd)/build-deps/current/prefix/lib/pkgconfig", PKG_CONFIG_LIBDIR = "$(pwd)/build-deps/current/prefix/lib/pkgconfig", AUDITWHEEL_LD_LIBRARY_PATH = "$(pwd)/build-deps/current/prefix/lib" }
+environment = { PKG_CONFIG_PATH = "$(pwd)/build/deps/current/prefix/lib/pkgconfig", PKG_CONFIG_LIBDIR = "$(pwd)/build/deps/current/prefix/lib/pkgconfig", AUDITWHEEL_LD_LIBRARY_PATH = "$(pwd)/build/deps/current/prefix/lib" }
 config-settings = { setup-args = ["-Derror_on_warns=true", "-Derror_docs_missing=true", "-Dmidi=disabled"] }
 test-sources = ["buildconfig/mobile_test.py"]
 test-requires = []

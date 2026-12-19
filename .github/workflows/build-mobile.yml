@@ -5,31 +5,9 @@ name: Mobile (iOS/Android)
 on:
   push:
     branches: [main, main-2.x]
-    paths-ignore:
-      - 'docs/**'
-      - 'src_c/doc/**'
-      - 'buildconfig/stubs/**'
-      - 'examples/**'
-      - '.gitignore'
-      - '*.rst'
-      - '*.md'
-      - '.github/workflows/*.yml'
-      # re-include current file to not be excluded
-      - '!.github/workflows/build-mobile.yml'
 
   pull_request:
     branches: [main, main-2.x]
-    paths-ignore:
-      - 'docs/**'
-      - 'src_c/doc/**'
-      - 'buildconfig/stubs/**'
-      - 'examples/**'
-      - '.gitignore'
-      - '*.rst'
-      - '*.md'
-      - '.github/workflows/*.yml'
-      # re-include current file to not be excluded
-      - '!.github/workflows/build-mobile.yml'
 
   # the github release drafter can call this workflow
   workflow_call:
@@ -46,19 +24,13 @@ jobs:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.runs-on }}
     strategy:
-      fail-fast: false  # if a particular matrix build fails, don't skip the rest
+      fail-fast: false
       matrix:
         include:
-          # Device wheels are built but can't be tested, as no CI service has
-          # physical devices attached; the arm64 simulator is tested instead
-          # (see PEP 730, "On-device testing"). The x86_64 simulator wheel is
-          # built but not tested, because that would need an Intel runner.
           - name: iOS
             platform: ios
-            runs-on: macos-15
-            archs: arm64_iphoneos arm64_iphonesimulator x86_64_iphonesimulator
-          # Only x86_64 is tested: GitHub has no ARM runner that can run the
-          # Android emulator, so arm64_v8a is built but not tested.
+            runs-on: macos-26
+            archs: arm64_iphoneos arm64_iphonesimulator
           - name: Android
             platform: android
             runs-on: ubuntu-24.04
@@ -71,11 +43,11 @@ jobs:
 
       # The native dependencies are cross-compiled for each target by
       # buildconfig/deps/mobile/build-mobile-deps.sh (cibuildwheel's
-      # before-build step), into build-deps/.
+      # before-build step), into build/deps/.
       - name: Cache mobile deps
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: build-deps
+          path: build/deps
           key: mobiledep-${{ matrix.platform }}-${{ hashFiles('buildconfig/deps/mobile/**', 'buildconfig/deps/base/*/*.sha512') }}-${{ matrix.runs-on }}
 
       - name: Build and test wheels
@@ -83,8 +55,6 @@ jobs:
         env:
           CIBW_PLATFORM: ${{ matrix.platform }}
           CIBW_ARCHS: ${{ matrix.archs }}
-          # iOS and Android are CPython 3.13+ only
-          CIBW_BUILD: "cp313-* cp314-* cp315-*"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
