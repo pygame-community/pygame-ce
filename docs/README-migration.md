@@ -28,6 +28,19 @@ build backend has been the only supported build system for some time.
 ### print_debug_info
 Removed the `filename` argument and added `get_debug_info` to get the raw string.
 
+## `event`
+
+- Mouse event `pos` and `rel` attributes are now float coordinates rather
+  than int coordinates.
+- `MOUSEWHEEL` `x` and `y` are now precise floats (a trackpad can report
+  `0.25` where `0` was reported before).
+- `MOUSEWHEEL` `precise_x` and `precise_y` removed, use `x` and `y` instead.
+
+## `mouse`
+
+- `get_pos()` and `get_rel()` now return float coordinates rather than int
+  coordinates.
+
 ## `Rect`
 
 ### `__contains__` (`value in rect`)

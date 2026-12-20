@@ -1182,11 +1182,11 @@ dict_from_event(SDL_Event *event)
 #endif
             break;
         case SDL_MOUSEMOTION:
-            obj = pg_tuple_couple_from_values_int((int)event->motion.x,
-                                                  (int)event->motion.y);
+            obj = pg_tuple_couple_from_values_double((double)event->motion.x,
+                                                     (double)event->motion.y);
             _pg_insobj(dict, "pos", obj);
-            obj = pg_tuple_couple_from_values_int((int)event->motion.xrel,
-                                                  (int)event->motion.yrel);
+            obj = pg_tuple_couple_from_values_double(
+                (double)event->motion.xrel, (double)event->motion.yrel);
             _pg_insobj(dict, "rel", obj);
             if ((tuple = PyTuple_New(3))) {
                 PyTuple_SET_ITEM(tuple, 0,
@@ -1206,8 +1206,8 @@ dict_from_event(SDL_Event *event)
             break;
         case SDL_MOUSEBUTTONDOWN:
         case SDL_MOUSEBUTTONUP:
-            obj = pg_tuple_couple_from_values_int((int)event->button.x,
-                                                  (int)event->button.y);
+            obj = pg_tuple_couple_from_values_double((double)event->button.x,
+                                                     (double)event->button.y);
             _pg_insobj(dict, "pos", obj);
             _pg_insobj(dict, "button", PyLong_FromLong(event->button.button));
             _pg_insobj(dict, "clicks", PyLong_FromLong(event->button.clicks));
@@ -1348,18 +1348,14 @@ dict_from_event(SDL_Event *event)
             _pg_insobj(dict, "flipped",
                        PyBool_FromLong(event->wheel.direction ==
                                        SDL_MOUSEWHEEL_FLIPPED));
-            _pg_insobj(dict, "x", PyLong_FromLong((long)event->wheel.x));
-            _pg_insobj(dict, "y", PyLong_FromLong((long)event->wheel.y));
-
+            /* x/y are the precise (fractional) scroll amounts */
 #if SDL_VERSION_ATLEAST(3, 0, 0)
-            _pg_insobj(dict, "precise_x",
-                       PyFloat_FromDouble((double)event->wheel.x));
-            _pg_insobj(dict, "precise_y",
-                       PyFloat_FromDouble((double)event->wheel.y));
+            _pg_insobj(dict, "x", PyFloat_FromDouble((double)event->wheel.x));
+            _pg_insobj(dict, "y", PyFloat_FromDouble((double)event->wheel.y));
 #else
-            _pg_insobj(dict, "precise_x",
+            _pg_insobj(dict, "x",
                        PyFloat_FromDouble((double)event->wheel.preciseX));
-            _pg_insobj(dict, "precise_y",
+            _pg_insobj(dict, "y",
                        PyFloat_FromDouble((double)event->wheel.preciseY));
 #endif
             _pg_insobj(
@@ -1367,11 +1363,11 @@ dict_from_event(SDL_Event *event)
                 PyBool_FromLong((event->wheel.which == SDL_TOUCH_MOUSEID)));
 
 #if SDL_VERSION_ATLEAST(3, 0, 0)
-            obj = pg_tuple_couple_from_values_int((int)event->wheel.mouse_x,
-                                                  (int)event->wheel.mouse_y);
+            obj = pg_tuple_couple_from_values_double(
+                (double)event->wheel.mouse_x, (double)event->wheel.mouse_y);
 #else
-            obj = pg_tuple_couple_from_values_int((int)event->wheel.mouseX,
-                                                  (int)event->wheel.mouseY);
+            obj = pg_tuple_couple_from_values_double(
+                (double)event->wheel.mouseX, (double)event->wheel.mouseY);
 #endif
             _pg_insobj(dict, "pos", obj);
 

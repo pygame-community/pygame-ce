@@ -324,7 +324,7 @@ class MouseModuleTest(MouseTests):
         self.assertIsInstance(pos, tuple)
         self.assertEqual(len(pos), expected_length)
         for value in pos:
-            self.assertIsInstance(value, int)
+            self.assertIsInstance(value, float)
 
         desktop_pos1 = pygame.mouse.get_pos(True)
         desktop_pos2 = pygame.mouse.get_pos(desktop=True)
@@ -334,7 +334,7 @@ class MouseModuleTest(MouseTests):
             self.assertIsInstance(desktop_pos, tuple)
             self.assertEqual(len(desktop_pos), expected_length)
             for value in desktop_pos:
-                self.assertIsInstance(value, int)
+                self.assertIsInstance(value, float)
 
     def test_set_pos__invalid_pos(self):
         """Ensures set_pos handles invalid positions correctly."""
@@ -351,7 +351,7 @@ class MouseModuleTest(MouseTests):
         self.assertIsInstance(rel, tuple)
         self.assertEqual(len(rel), expected_length)
         for value in rel:
-            self.assertIsInstance(value, int)
+            self.assertIsInstance(value, float)
 
     def test_get_visible(self):
         """Ensures get_visible works correctly."""

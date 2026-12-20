@@ -66,14 +66,7 @@ mouse_set_pos(PyObject *self, PyObject *args)
 static PyObject *
 mouse_get_pos(PyObject *self, PyObject *args, PyObject *kwargs)
 {
-#if SDL_VERSION_ATLEAST(3, 0, 0)
-    /* SDL3 changed the mouse API to deal with float coordinates, for now we
-     * still truncate the result to int before returning to python side.
-     * This can be changed in a breaking release in the future if needed. */
     float x, y;
-#else
-    int x, y;
-#endif
     int desktop = 0;
 
     static char *kwids[] = {"desktop", NULL};
@@ -83,86 +76,71 @@ mouse_get_pos(PyObject *self, PyObject *args, PyObject *kwargs)
     }
     VIDEO_INIT_CHECK();
 
-    if (desktop == 1) {
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    if (desktop) {
         SDL_GetGlobalMouseState(&x, &y);
     }
     else {
         SDL_GetMouseState(&x, &y);
-
-        {
-            SDL_Window *sdlWindow = pg_GetDefaultWindow();
-            SDL_Renderer *sdlRenderer = SDL_GetRenderer(sdlWindow);
-            if (sdlRenderer != NULL) {
-                SDL_Rect vprect;
-                float scalex, scaley;
-
-                SDL_RenderGetScale(sdlRenderer, &scalex, &scaley);
-                SDL_RenderGetViewport(sdlRenderer, &vprect);
-
-#if SDL_VERSION_ATLEAST(3, 0, 0)
-                x = x / scalex;
-                y = y / scaley;
+    }
 #else
-                x = (int)(x / scalex);
-                y = (int)(y / scaley);
+    int ix, iy;
+    if (desktop) {
+        SDL_GetGlobalMouseState(&ix, &iy);
+    }
+    else {
+        SDL_GetMouseState(&ix, &iy);
+    }
+    x = (float)ix;
+    y = (float)iy;
 #endif
 
-                x -= vprect.x;
-                y -= vprect.y;
+    if (!desktop) {
+        SDL_Window *sdlWindow = pg_GetDefaultWindow();
+        SDL_Renderer *sdlRenderer = SDL_GetRenderer(sdlWindow);
+        if (sdlRenderer != NULL) {
+            SDL_Rect vprect;
+            float scalex, scaley;
 
-#if SDL_VERSION_ATLEAST(3, 0, 0)
-                if (x < 0) {
-                    x = 0;
-                }
-                if (x >= vprect.w) {
-                    x = (float)vprect.w - 1;
-                }
-                if (y < 0) {
-                    y = 0;
-                }
-                if (y >= vprect.h) {
-                    y = (float)vprect.h - 1;
-                }
-#else
-                if (x < 0) {
-                    x = 0;
-                }
-                if (x >= vprect.w) {
-                    x = vprect.w - 1;
-                }
-                if (y < 0) {
-                    y = 0;
-                }
-                if (y >= vprect.h) {
-                    y = vprect.h - 1;
-                }
-#endif
+            SDL_RenderGetScale(sdlRenderer, &scalex, &scaley);
+            SDL_RenderGetViewport(sdlRenderer, &vprect);
+
+            x = x / scalex - vprect.x;
+            y = y / scaley - vprect.y;
+
+            if (x < 0) {
+                x = 0;
+            }
+            if (x >= vprect.w) {
+                x = (float)vprect.w - 1;
+            }
+            if (y < 0) {
+                y = 0;
+            }
+            if (y >= vprect.h) {
+                y = (float)vprect.h - 1;
             }
         }
     }
 
-#if SDL_VERSION_ATLEAST(3, 0, 0)
-    return pg_tuple_couple_from_values_int((int)x, (int)y);
-#else
-    return pg_tuple_couple_from_values_int(x, y);
-#endif
+    return pg_tuple_couple_from_values_double((double)x, (double)y);
 }
 
 static PyObject *
 mouse_get_rel(PyObject *self, PyObject *_null)
 {
-#if SDL_VERSION_ATLEAST(3, 0, 0)
-    /* SDL3 changed the mouse API to deal with float coordinates, for now we
-     * still truncate the result to int before returning to python side.
-     * This can be changed in a breaking release in the future if needed. */
     float x, y;
-#else
-    int x, y;
-#endif
 
     VIDEO_INIT_CHECK();
 
+#if SDL_VERSION_ATLEAST(3, 0, 0)
     SDL_GetRelativeMouseState(&x, &y);
+#else
+    int ix, iy;
+    SDL_GetRelativeMouseState(&ix, &iy);
+    x = (float)ix;
+    y = (float)iy;
+#endif
 
     /*
         SDL_Window *sdlWindow = pg_GetDefaultWindow();
@@ -176,11 +154,7 @@ mouse_get_rel(PyObject *self, PyObject *_null)
             y/=scaley;
         }
     */
-#if SDL_VERSION_ATLEAST(3, 0, 0)
-    return pg_tuple_couple_from_values_int((int)x, (int)y);
-#else
-    return pg_tuple_couple_from_values_int(x, y);
-#endif
+    return pg_tuple_couple_from_values_double((double)x, (double)y);
 }
 
 static PyObject *

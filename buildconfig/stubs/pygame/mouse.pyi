@@ -26,7 +26,7 @@ configured.
 
 There is proper functionality for mouse wheel behaviour with pygame 2 supporting
 ``pygame.MOUSEWHEEL`` events.  The new events support horizontal and vertical
-scroll movements, with signed integer values representing the amount scrolled
+scroll movements, with signed float values representing the amount scrolled
 (``x`` and ``y``), as well as ``flipped`` direction (the set positive and
 negative values for each axis is flipped). Read more about SDL2
 input-related changes here `<https://wiki.libsdl.org/MigrationGuide#input>`_
@@ -161,7 +161,7 @@ def get_just_released() -> tuple[bool, bool, bool, bool, bool]:
     .. versionadded:: 2.5.0
     """
 
-def get_pos(desktop: bool = False) -> tuple[int, int]:
+def get_pos(desktop: bool = False) -> tuple[float, float]:
     """Get the mouse cursor position.
 
     By default returns the ``x`` and ``y`` position of the mouse cursor. The position
@@ -176,15 +176,18 @@ def get_pos(desktop: bool = False) -> tuple[int, int]:
        mouse state on Wayland. The relative mouse position is returned instead.
 
     .. versionchanged:: 2.5.2 Added the ``desktop`` argument
+    .. versionchanged:: 3.0.0 Returns floats instead of ints.
     """
 
-def get_rel() -> tuple[int, int]:
+def get_rel() -> tuple[float, float]:
     """Get the amount of mouse movement.
 
     Returns the amount of movement in ``x`` and ``y`` since the previous call to
     this function. The relative movement of the mouse cursor is constrained to
     the edges of the screen, but see the virtual input mouse mode for a way
     around this. Virtual input mode is described at the top of the page.
+
+    .. versionchanged:: 3.0.0 Returns floats instead of ints.
     """
 
 @overload
