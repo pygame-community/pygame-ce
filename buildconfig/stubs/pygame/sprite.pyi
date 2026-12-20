@@ -65,7 +65,6 @@ class DirtySprite(Sprite):
     blendmode: int
     source_rect: FRect | Rect
     visible: int
-    _layer: int
 
 _SpriteT = TypeVar("_SpriteT", bound=Sprite)
 _SpriteT2 = TypeVar("_SpriteT2", bound=Sprite)
