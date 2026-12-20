@@ -45,16 +45,17 @@ class SndarrayTest(unittest.TestCase):
         check_array(-16, 2, [[0, -0x7FFF], [-0x7FFF, 0], [0x7FFF, 0], [0, 0x7FFF]])
 
     def test_get_arraytype(self):
-        array_type = pygame.sndarray.get_arraytype()
-
-        self.assertEqual(array_type, "numpy", f"unknown array type {array_type}")
+        with self.assertWarns(DeprecationWarning):
+            array_type = pygame.sndarray.get_arraytype()
+            self.assertEqual(array_type, "numpy", f"unknown array type {array_type}")
 
     def test_get_arraytypes(self):
-        arraytypes = pygame.sndarray.get_arraytypes()
-        self.assertIn("numpy", arraytypes)
+        with self.assertWarns(DeprecationWarning):
+            arraytypes = pygame.sndarray.get_arraytypes()
+            self.assertIn("numpy", arraytypes)
 
-        for atype in arraytypes:
-            self.assertEqual(atype, "numpy", f"unknown array type {atype}")
+            for atype in arraytypes:
+                self.assertEqual(atype, "numpy", f"unknown array type {atype}")
 
     def test_make_sound(self):
         def check_sound(size, channels, test_data):
@@ -131,10 +132,14 @@ class SndarrayTest(unittest.TestCase):
         def do_use_arraytype(atype):
             pygame.sndarray.use_arraytype(atype)
 
-        pygame.sndarray.use_arraytype("numpy")
-        self.assertEqual(pygame.sndarray.get_arraytype(), "numpy")
+        with self.assertWarns(DeprecationWarning):
+            pygame.sndarray.use_arraytype("numpy")
 
-        self.assertRaises(ValueError, do_use_arraytype, "not an option")
+        with self.assertWarns(DeprecationWarning):
+            self.assertEqual(pygame.sndarray.get_arraytype(), "numpy")
+
+        with self.assertWarns(DeprecationWarning):
+            self.assertRaises(ValueError, do_use_arraytype, "not an option")
 
     def test_float32(self):
         """sized arrays work with Sounds and 32bit float arrays."""
