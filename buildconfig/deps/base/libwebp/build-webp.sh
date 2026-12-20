@@ -3,18 +3,21 @@ set -e -x
 
 cd $(dirname `readlink -f "$0"`)
 
+source ../download.sh
+
 WEBP=libwebp-1.6.0
 
-curl -sL --retry 10 http://storage.googleapis.com/downloads.webmproject.org/releases/webp/${WEBP}.tar.gz > ${WEBP}.tar.gz
+pg_download http://storage.googleapis.com/downloads.webmproject.org/releases/webp/${WEBP}.tar.gz ${WEBP}.tar.gz
 sha512sum -c webp.sha512
 
 tar xzf ${WEBP}.tar.gz
 cd $WEBP
 
-if [[ "$OSTYPE" == "linux-gnu"* ]]; then
+if [[ -z "$PG_MOBILE_OS" && "$OSTYPE" == "linux-gnu"* ]]; then
     # libwebp 1.6.0 introduced SIMD support for speedups. While it works on mac,
     # it doesn't compile on manylinux because gcc is too old for a particular SIMD
     # function (_mm256_cvtsi256_si32) webp happens to use.
+    # (This doesn't apply to mobile builds, which use the NDK/Xcode clang.)
     # TODO: enable SIMD when the issue is resolved.
     export PG_WEBP_EXTRA_ARGS="-DWEBP_ENABLE_SIMD=NO"
 fi

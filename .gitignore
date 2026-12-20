@@ -1,6 +1,7 @@
 # pygame-ce build process
 *.pyc
 /.mesonpy-*
+/.downloads
 
 # Windows prebuilt external libraries
 /prebuilt-x??

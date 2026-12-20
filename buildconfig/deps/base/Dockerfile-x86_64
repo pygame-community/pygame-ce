@@ -43,6 +43,9 @@ ENV PATH="/opt/python/cp311-cp311/bin:$PATH"
 # libraries installed in dep prefix must be usable everywhere
 ENV LD_LIBRARY_PATH="$PG_DEP_PREFIX/lib:$LD_LIBRARY_PATH"
 
+# Shared download helper, sourced by the build scripts as ../download.sh
+ADD download.sh /download.sh
+
 ADD pkg-config /pkg-config_build/
 RUN ["bash", "/pkg-config_build/build-pkg-config.sh"]
 

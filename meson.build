@@ -140,7 +140,7 @@ elif plat == 'emscripten-pyodide'
         dependencies: [freetype_dep]
     )
 elif plat in ['ios', 'android']
-    # The dependencies are cross-compiled by buildconfig/deps/mobile/build-mobile-deps.sh
+    # The dependencies are cross-compiled by buildconfig/deps/mobile/build_{ios,android}_deps.sh
     # (cibuildwheel's before-build step), and found with pkg-config. On iOS
     # they are static libraries, linked into a single extension module; on
     # Android they are shared libraries, vendored into the wheel by auditwheel.
@@ -482,7 +482,7 @@ endif
 endif # emscripten
 
 if plat in ['ios', 'android']
-    # portmidi isn't built by build-mobile-deps.sh; the midi option is disabled
+    # portmidi isn't built by the mobile dependency build; the midi option is disabled
     # for mobile builds in pyproject.toml.
     portmidi_dep = dependency(
         'portmidi',

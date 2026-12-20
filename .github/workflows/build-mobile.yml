@@ -42,13 +42,25 @@ jobs:
           persist-credentials: false
 
       # The native dependencies are cross-compiled for each target by
-      # buildconfig/deps/mobile/build-mobile-deps.sh (cibuildwheel's
-      # before-build step), into build/deps/.
+      # buildconfig/deps/mobile/build_{ios,android}_deps.sh (cibuildwheel's
+      # before-build step), into build/deps/; source archives are downloaded
+      # into .downloads/.
       - name: Cache mobile deps
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: build/deps
-          key: mobiledep-${{ matrix.platform }}-${{ hashFiles('buildconfig/deps/mobile/**', 'buildconfig/deps/base/*/*.sha512') }}-${{ matrix.runs-on }}
+          path: |
+            build/deps
+            .downloads
+          key: mobiledep-${{ matrix.platform }}-${{ hashFiles('buildconfig/deps/mobile/**', 'buildconfig/deps/base/**') }}-${{ matrix.runs-on }}
+
+      # The dependency build uses the build machine's pkgconf and unxz.
+      - name: Install build tools (iOS)
+        if: matrix.platform == 'ios'
+        run: brew install pkgconf xz
+
+      - name: Install build tools (Android)
+        if: matrix.platform == 'android'
+        run: sudo apt-get update && sudo apt-get install -y pkgconf xz-utils
 
       - name: Build and test wheels
         uses: pypa/cibuildwheel@e090b81e30c4d855ea63bf4b6e59204c09a101ae # v4.2.1
