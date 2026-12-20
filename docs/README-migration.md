@@ -40,3 +40,9 @@ The legacy `"MMX"` and `"SSE"` backends for `transform.smoothscale` have
 been removed. `"GENERIC"`, `"SSE2"`, and `"NEON"` remain. No code changes
 will be needed unless `transform.set_smoothscale_backend` is called with
 one of the removed backends.
+
+## `__contains__` of `Color`, `Vector2`, `Vector3`, `Rect`, `FRect`
+Removed the explicit `__contains__` methods; Python will now fall back to using `__iter__` when using the `in` operator on these. \
+`__contains__` can no longer be accessed directly as a method. \
+The membership operation for these classes will no longer raise `TypeError` on objects of unexpected types. \
+Certain equivalencies such as between whole number floats and integers now result in `True` for membership checking.
