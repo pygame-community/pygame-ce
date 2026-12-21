@@ -774,15 +774,16 @@ _pxarray_repr(pgPixelArrayObject *array)
         pixel_p = pixelrow;
         for (Py_ssize_t x = 0; x < dim0 - 1; ++x) {
             if (!_append_and_free_helper(
-                    str_list,
-                    PyUnicode_FromFormat("%ld, ", (long)px_func(pixel_p)))) {
+                    str_list, PyUnicode_FromFormat(
+                                  "%lu, ", (unsigned long)px_func(pixel_p)))) {
                 goto error;
             }
             pixel_p += stride0;
         }
         if (!_append_and_free_helper(
-                str_list, PyUnicode_FromFormat(multiline ? "%ld]," : "%ld]",
-                                               (long)px_func(pixel_p)))) {
+                str_list,
+                PyUnicode_FromFormat(multiline ? "%lu]," : "%lu]",
+                                     (unsigned long)px_func(pixel_p)))) {
             goto error;
         }
         pixelrow += stride1;
