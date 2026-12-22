@@ -1382,6 +1382,7 @@ class PixelArrayTypeTest(unittest.TestCase, TestMixin):
         self.assertEqual(repr(ar), "<closed PixelArray(shape=(3, 3))>")
         self.assertEqual(repr(sar), "<closed PixelArray(shape=(3,))>")
 
+        # subclass test
         class SubPixelArray(pygame.PixelArray):
             pass
 
@@ -1389,6 +1390,14 @@ class PixelArrayTypeTest(unittest.TestCase, TestMixin):
         ar = SubPixelArray(sf)
         ar[...] = 0
         self.assertEqual(repr(ar), "<SubPixelArray(shape=(1, 1), [\n    [0],\n])>")
+
+        # 32 bit overflow test
+        surf = pygame.Surface((1, 1), pygame.SRCALPHA, 32)
+        surf.fill("white")
+        ar = pygame.PixelArray(surf)
+        self.assertEqual(
+            repr(ar), "<PixelArray(shape=(1, 1), [\n    [4294967295],\n])>"
+        )
 
     def test_zero_size_surface(self):
         """Should not be able to create PixelArray on a surface with a width or height of 0
