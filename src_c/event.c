@@ -691,7 +691,11 @@ pg_event_filter(void *_, SDL_Event *event)
 
     else if (event->type == SDL_MOUSEWHEEL) {
         // #691 We are not moving wheel!
+#if SDL_VERSION_ATLEAST(3, 0, 0)
         if (!event->wheel.y && !event->wheel.x) {
+#else
+        if (!event->wheel.preciseY && !event->wheel.preciseX) {
+#endif
             return 0;
         }
 

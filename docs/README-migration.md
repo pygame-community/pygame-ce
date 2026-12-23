@@ -40,6 +40,8 @@ Removed the `filename` argument and added `get_debug_info` to get the raw string
 
 - `get_pos()` and `get_rel()` now return float coordinates rather than int
   coordinates.
+- `set_pos()` now uses the decimal part of float positions, so the cursor can
+  be placed partway between pixels if the platform supports it.
 
 ## `Rect`
 

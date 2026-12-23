@@ -200,6 +200,9 @@ def set_pos(*args) -> None:  # type: ignore
     Set the current mouse position to arguments given. If the mouse cursor is
     visible it will jump to the new coordinates. Moving the mouse will generate
     a new ``pygame.MOUSEMOTION`` event.
+
+    .. versionchanged:: 3.0.0 Float positions can now place the cursor partway
+       between pixels, if the platform supports it.
     """
 
 def set_visible(value: bool, /) -> int:

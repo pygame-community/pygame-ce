@@ -33,9 +33,9 @@
 static PyObject *
 mouse_set_pos(PyObject *self, PyObject *args)
 {
-    int x, y;
+    float x, y;
 
-    if (!pg_TwoIntsFromObj(args, &x, &y)) {
+    if (!pg_TwoFloatsFromObj(args, &x, &y)) {
         return RAISE(PyExc_TypeError, "invalid position argument for set_pos");
     }
 
@@ -54,12 +54,16 @@ mouse_set_pos(PyObject *self, PyObject *args)
             x += vprect.x;
             y += vprect.y;
 
-            x = (int)(x * scalex);
-            y = (int)(y * scaley);
+            x *= scalex;
+            y *= scaley;
         }
     }
 
-    SDL_WarpMouseInWindow(NULL, (Uint16)x, (Uint16)y);
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    SDL_WarpMouseInWindow(NULL, x, y);
+#else
+    SDL_WarpMouseInWindow(NULL, (int)x, (int)y);
+#endif
     Py_RETURN_NONE;
 }
 

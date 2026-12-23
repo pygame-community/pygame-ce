@@ -342,6 +342,20 @@ class MouseModuleTest(MouseTests):
             with self.assertRaises(TypeError):
                 pygame.mouse.set_pos(invalid_pos)
 
+    @unittest.skipIf(
+        pygame.get_sdl_version() < (3, 0, 0), "SDL2 mouse positions are integers"
+    )
+    def test_set_pos__fractional(self):
+        """Ensures set_pos keeps fractional coordinates."""
+        if pygame.display.get_driver() != "dummy":
+            self.skipTest("real video backends may snap the mouse to whole pixels")
+
+        pygame.display.set_mode((100, 100))
+        for pos in ((10.5, 20.25), (60.75, 30.5)):
+            pygame.mouse.set_pos(pos)
+            pygame.event.get()
+            self.assertEqual(pygame.mouse.get_pos(), pos)
+
     def test_get_rel(self):
         """Ensures get_rel returns the correct types."""
         expected_length = 2
@@ -352,6 +366,24 @@ class MouseModuleTest(MouseTests):
         self.assertEqual(len(rel), expected_length)
         for value in rel:
             self.assertIsInstance(value, float)
+
+    def test_motion_event__float_coordinates(self):
+        """Ensures MOUSEMOTION events report pos and rel as floats."""
+        pygame.display.set_mode((100, 100))
+        pygame.event.get()
+
+        pygame.mouse.set_pos(10, 20)
+        pygame.mouse.set_pos(30, 40)
+        events = pygame.event.get(pygame.MOUSEMOTION)
+        if not events:
+            self.skipTest("video backend did not generate mouse motion")
+
+        for event in events:
+            for attr in (event.pos, event.rel):
+                self.assertIsInstance(attr, tuple)
+                self.assertEqual(len(attr), 2)
+                for value in attr:
+                    self.assertIsInstance(value, float)
 
     def test_get_visible(self):
         """Ensures get_visible works correctly."""
