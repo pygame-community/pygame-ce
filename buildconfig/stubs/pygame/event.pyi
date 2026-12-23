@@ -249,8 +249,8 @@ def pump() -> None:
 
     .. caution::
       This function should only be called in the thread that initialized :mod:`pygame.display`.
-
     """
+
 def get(
     eventtype: _EventTypes | None = None,
     pump: bool = True,
@@ -275,8 +275,8 @@ def get(
 
     .. versionchangedold:: 1.9.5 Added ``pump`` argument
     .. versionchangedold:: 2.0.2 Added ``exclude`` argument
-
     """
+
 def poll() -> Event:
     """
     Get a single event from the queue.
@@ -324,6 +324,7 @@ def peek(eventtype: _EventTypes | None = None, pump: bool = True) -> bool:
 
     .. versionchanged:: 2.5.3 no longer mistakenly returns an event when ``eventtype`` is None or not passed.
     """
+
 def clear(eventtype: _EventTypes | None = None, pump: bool = True) -> None:
     """
     Remove all events from the queue.
@@ -335,19 +336,19 @@ def clear(eventtype: _EventTypes | None = None, pump: bool = True) -> None:
     If ``pump`` is ``True`` (the default), then :func:`pygame.event.pump()` will be called.
 
     .. versionchangedold:: 1.9.5 Added ``pump`` argument
-
     """
+
 def event_name(type: int, /) -> str:
     """
-   Get the string name from an event id.
+    Get the string name from an event id.
 
-   Returns a string representing the name (in CapWords style) of the given
-   event type.
+    Returns a string representing the name (in CapWords style) of the given
+    event type.
 
-   "UserEvent" is returned for all values in the user event id range.
-   "Unknown" is returned when the event type does not exist.
-
+    "UserEvent" is returned for all values in the user event id range.
+    "Unknown" is returned when the event type does not exist.
     """
+
 def set_blocked(type: _EventTypes | None, /) -> None:
     """
     Control which events are blocked on the queue.
@@ -359,6 +360,7 @@ def set_blocked(type: _EventTypes | None, /) -> None:
     If ``None`` is passed as the argument, ALL of the event types are blocked
     from being placed on the queue.
     """
+
 def set_allowed(type: _EventTypes | None, /) -> None:
     """
     Control which events are allowed on the queue.
@@ -370,6 +372,7 @@ def set_allowed(type: _EventTypes | None, /) -> None:
     If ``None`` is passed as the argument, ALL of the event types are allowed
     to be placed on the queue.
     """
+
 def get_blocked(type: _EventTypes, /) -> bool:
     """
     Test if a type of event is blocked from the queue.
@@ -418,8 +421,8 @@ def post(event: Event, /) -> bool:
     cannot be posted, and this function returns ``False`` if you try to post them.
 
     .. versionchangedold:: 2.0.1 returns a boolean, previously returned ``None``
-
     """
+
 def custom_type() -> int:
     """
     Make custom user event type.
@@ -448,6 +451,7 @@ class _GenericEvent:
         ``MOUSEMOTION``.
 
         """
+
     __dict__: dict[str, Any]
     __hash__: ClassVar[None]  # type: ignore[assignment]
     def __init__(
@@ -491,8 +495,8 @@ class Event(_GenericEvent):
       ``Event`` was a function that returned ``EventType`` instances. Use of
       ``Event`` is preferred over ``EventType`` wherever it is possible, as
       the latter could be deprecated in a future version.
-
     """
+
     @property
     def type(self) -> int:
         """
@@ -520,7 +524,6 @@ class Event(_GenericEvent):
         For example, the attributes of a ``KEYDOWN`` event would be ``unicode``,
         ``key``, and ``mod``
         """
-
 
 @final
 @deprecated("Use `Event` instead (EventType is an old alias)")

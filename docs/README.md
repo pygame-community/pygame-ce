@@ -48,7 +48,7 @@ Sphinx has a good ReStructed Text primer to learn the basics:
 https://www.sphinx-doc.org/en/master/usage/restructuredtext/basics.html
 
 Currently, the documentation is being migrated from the rst files to the stubs
-located in `buildconfig/stubs/pygame`. This is being tracked in the issue #2757.
+located in `buildconfig/stubs/pygame`. This is being tracked in the issue [#2757](https://github.com/pygame-community/pygame-ce/issues/2757).
 
 Contributing steps:
 
