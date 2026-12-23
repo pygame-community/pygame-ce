@@ -47,6 +47,9 @@ these rst files into html, which are then hosted on the pygame website.
 Sphinx has a good ReStructed Text primer to learn the basics:
 https://www.sphinx-doc.org/en/master/usage/restructuredtext/basics.html
 
+Currently, the documentation is being migrated from the rst files to the stubs
+located in `buildconfig/stubs/pygame`. This is being tracked in the issue #2757.
+
 Contributing steps:
 
 - Have an idea to improve the docs, perhaps create an issue on Github.
