@@ -373,6 +373,14 @@ image_save_ext(PyObject *self, PyObject *arg, PyObject *kwarg)
         }
     }
 
+    if (rw != NULL) {
+        /* The savers above were told not to close rw, and the file
+         * object belongs to the caller, so release the wrapper
+         * without closing it. Otherwise the wrapper's references
+         * keep the file object alive forever. */
+        pgRWops_ReleaseObject(rw);
+    }
+
     pgSurface_Unprep(surfobj);
 
     Py_XDECREF(oencoded);

@@ -7,6 +7,7 @@ import pathlib
 import random
 import tempfile
 import unittest
+import weakref
 from concurrent.futures import ThreadPoolExecutor
 
 import pygame
@@ -366,6 +367,31 @@ class ImageModuleTest(unittest.TestCase):
         bytes_stream.seek(0)
         s2 = pygame.image.load(bytes_stream, "tga")
         self.assertEqual(s.get_at((0, 0)), s2.get_at((0, 0)))
+
+    def test_save_to_fileobject_releases_it(self):
+        """Saving must not keep the caller's file object alive.
+
+        Regression test for issue #4006: image.save wrapped the file
+        object in an SDL_RWops and never released the wrapper, whose
+        references to the bound methods kept every BytesIO (with the
+        encoded image inside) alive forever.
+        """
+        s = pygame.Surface((10, 10))
+        s.fill((23, 23, 23))
+
+        for namehint in ("x.bmp", "x.tga", "x.png", "x.jpg"):
+            with self.subTest(namehint=namehint):
+                bytes_stream = io.BytesIO()
+                pygame.image.save(s, bytes_stream, namehint)
+
+                # The file object belongs to the caller: save must
+                # neither close it nor keep a reference to it.
+                self.assertFalse(bytes_stream.closed)
+                self.assertGreater(len(bytes_stream.getvalue()), 0)
+
+                ref = weakref.ref(bytes_stream)
+                del bytes_stream
+                self.assertIsNone(ref())
 
     def test_save_tga(self):
         s = pygame.Surface((1, 1))
