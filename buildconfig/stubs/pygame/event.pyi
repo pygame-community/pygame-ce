@@ -493,6 +493,35 @@ class Event(_GenericEvent):
       the latter could be deprecated in a future version.
 
     """
+    @property
+    def type(self) -> int:
+        """
+        Event type identifier.
+
+        Read-only. The event type identifier. For user created event
+        objects, this is the ``type`` argument passed to
+        :class:`pygame.event.Event()`.
+
+        For example, some predefined event identifiers are ``QUIT`` and
+        ``MOUSEMOTION``.
+
+        """
+
+    # this is at the bottom because mypy complains if this declaration comes
+    # before any uses of the dict[] typehinting because of the same naming
+    @property
+    def dict(self) -> dict[str, Any]:
+        """
+        Event attribute dictionary.
+
+        Read-only. The event type specific attributes of an event. The
+        ``dict`` attribute is a synonym for backward compatibility.
+
+        For example, the attributes of a ``KEYDOWN`` event would be ``unicode``,
+        ``key``, and ``mod``
+        """
+
+
 @final
 @deprecated("Use `Event` instead (EventType is an old alias)")
 class EventType(_GenericEvent):
