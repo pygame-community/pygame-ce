@@ -73,8 +73,8 @@ def drawstatus(win):
     virtual_x += rel[0]
     virtual_y += rel[1]
 
-    mouse_data = tuple(list(pygame.mouse.get_pos()) + list(rel))
-    p = "%s, %s (%s, %s)" % mouse_data
+    mouse_x, mouse_y = pygame.mouse.get_pos()
+    p = f"{mouse_x:.1f}, {mouse_y:.1f} ({rel[0]:.1f}, {rel[1]:.1f})"
     showtext(win, pos, p, bgcolor, (255, 255, 55))
 
     pos = showtext(win, (330, 60), "Last Keypress", (255, 255, 255), bgcolor)
@@ -91,7 +91,7 @@ def drawstatus(win):
     pos = showtext(win, (330, 90), "Virtual Mouse", (255, 255, 255), bgcolor)
     win.blit(img_on_off[is_virtual_mouse], pos)
     if is_virtual_mouse:
-        p = f"{virtual_x}, {virtual_y}"
+        p = f"{virtual_x:.1f}, {virtual_y:.1f}"
         showtext(win, (pos[0] + 50, pos[1]), p, bgcolor, (255, 255, 55))
 
 

@@ -84,11 +84,11 @@ You can also find a list of constants for keyboard keys
     KEYDOWN                    key, mod, unicode, scancode, window(1)
     KEYUP                      key, mod, unicode, scancode, window(1)
 
-    MOUSEMOTION                pos, rel, buttons, touch(2), window(1)
-    MOUSEBUTTONUP              pos, button, touch(2), clicks(3), window(1)
-    MOUSEBUTTONDOWN            pos, button, touch(2), clicks(3), window(1)
-    MOUSEWHEEL                 which, flipped, x, y, touch(2), precise_x,
-                                precise_y, window(1), pos(5)
+    MOUSEMOTION                pos(6), rel(6), buttons, touch(2), window(1)
+    MOUSEBUTTONUP              pos(6), button, touch(2), clicks(3), window(1)
+    MOUSEBUTTONDOWN            pos(6), button, touch(2), clicks(3), window(1)
+    MOUSEWHEEL                 which, flipped, x(6), y(6), touch(2),
+                                window(1), pos(5)(6)
 
     JOYAXISMOTION              instance_id, axis, value (deprecated: joy)
     JOYBALLMOTION              instance_id, ball, rel (deprecated: joy)
@@ -162,6 +162,15 @@ fired when the text is confirmed.
 
 (``5``): Position information was added to ``MOUSEWHEEL`` events in SDL 2.26.0.  If
 pygame was built on a version lower than that, the ``pos`` attribute is ``None``.
+
+(``6``): These attributes contain floats. For ``MOUSEWHEEL``, ``x`` and ``y``
+are the precise scroll amounts, which can be fractional on devices such as
+trackpads.
+
+.. versionchanged:: 3.0.0 Mouse event positions, relative motion and wheel
+   amounts are floats instead of ints. ``MOUSEWHEEL`` ``x`` and ``y`` now
+   contain the precise scroll amounts, and the ``precise_x`` and ``precise_y``
+   attributes were removed.
 
 |
 
