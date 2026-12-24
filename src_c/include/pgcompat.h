@@ -13,12 +13,7 @@
 
 /* define common types where SDL is not included */
 #ifndef SDL_VERSION_ATLEAST
-#ifdef _MSC_VER
-typedef unsigned __int8 uint8_t;
-typedef unsigned __int32 uint32_t;
-#else
 #include <stdint.h>
-#endif
 typedef uint32_t Uint32;
 typedef uint8_t Uint8;
 #endif /* no SDL */

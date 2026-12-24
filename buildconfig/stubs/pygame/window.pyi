@@ -17,6 +17,9 @@ class Window:
     window class will continue to be developed, and we're excited to share
     the new functionality this class offers.
 
+    .. note:: You can only interact with a Window (get/set properties,
+        call methods, etc.) from your application's main thread.
+
     :param str title: The title of the window.
     :param (int, int) size: The size of the window, in screen coordinates.
     :param (int, int) or int position: A tuple specifying the window position, or

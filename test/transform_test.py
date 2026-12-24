@@ -1659,7 +1659,7 @@ class TransformModuleTest(unittest.TestCase):
 
     def test_get_smoothscale_backend(self):
         filter_type = pygame.transform.get_smoothscale_backend()
-        self.assertTrue(filter_type in ["GENERIC", "MMX", "SSE", "SSE2", "NEON"])
+        self.assertIn(filter_type, ["GENERIC", "SSE2", "NEON"])
         # It would be nice to test if a non-generic type corresponds to an x86
         # processor. But there is no simple test for this. platform.machine()
         # returns process version specific information, like 'i686'.
@@ -1692,24 +1692,14 @@ class TransformModuleTest(unittest.TestCase):
 
         self.assertRaises(TypeError, change)
 
-        # Unsupported type, if possible.
-        if original_type == "GENERIC":
+        # Removed legacy backends are no longer recognized.
+        for removed in ("MMX", "SSE"):
+            with self.assertRaises(ValueError):
+                pygame.transform.set_smoothscale_backend(removed)
 
-            def change():
-                pygame.transform.set_smoothscale_backend("SSE")
-
-            self.assertRaises(ValueError, change)
         # Should be back where we started.
         filter_type = pygame.transform.get_smoothscale_backend()
         self.assertEqual(filter_type, original_type)
-
-        try:
-            with self.assertWarns(DeprecationWarning):
-                pygame.transform.set_smoothscale_backend("MMX")
-            with self.assertWarns(DeprecationWarning):
-                pygame.transform.set_smoothscale_backend("SSE")
-        except ValueError:
-            pass  # Backends not supported on this CPU, also valid
 
     def test_chop(self):
         original_surface = pygame.Surface((20, 20))
@@ -1906,9 +1896,8 @@ class TransformModuleTest(unittest.TestCase):
         # Uses one of two different algorithms for scaling each dimension of
         # the input surface as required.  For shrinkage, the output pixels are
         # area averages of the colors they cover.  For expansion, a bilinear
-        # filter is used. For the amd64 and i686 architectures, optimized MMX
-        # routines are included and will run much faster than other machine
-        # types. The size is a 2 number sequence for (width, height). This
+        # filter is used. SIMD (SSE2/NEON) accelerated routines are used
+        # where available. The size is a 2 number sequence for (width, height). This
         # function only works for 24-bit or 32-bit surfaces.  An exception
         # will be thrown if the input surface bit depth is less than 24.
         #

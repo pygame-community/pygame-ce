@@ -319,12 +319,7 @@ endsound_callback(int channel)
 static PyObject *
 import_music(void)
 {
-    PyObject *music = PyImport_ImportModule(IMPPREFIX "mixer_music");
-    if (music == NULL) {
-        PyErr_Clear();
-        music = PyImport_ImportModule(RELATIVE_MODULE("mixer_music"));
-    }
-    return music;
+    return PyImport_ImportModule(IMPPREFIX "mixer_music");
 }
 
 static PyObject *

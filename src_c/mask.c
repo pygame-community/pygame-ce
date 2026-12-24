@@ -39,10 +39,6 @@
 
 #include <math.h>
 
-#ifndef M_PI
-#define M_PI 3.14159265358979323846
-#endif
-
 /* Macro to create mask objects. This will call the type's tp_new and tp_init.
  * Params:
  *     w: width of mask
@@ -671,6 +667,10 @@ mask_convolve(PyObject *aobj, PyObject *args, PyObject *kwargs)
 
     if (oobj != Py_None) {
         /* Use this mask for the output. */
+        /* This will prevent accepting any value. */
+        if (!PyObject_TypeCheck(oobj, &pgMask_Type)) {
+            return RAISE(PyExc_TypeError, "output must be of type Mask");
+        }
         Py_INCREF(oobj);
     }
     else {

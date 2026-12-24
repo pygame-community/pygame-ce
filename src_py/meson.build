@@ -11,7 +11,6 @@ python_sources = files(
     'freetype.py',
     'ftfont.py',
     'locals.py',
-    'macosx.py',
     'midi.py',
     'pkgdata.py',
     'sndarray.py',
