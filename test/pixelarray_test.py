@@ -1392,11 +1392,12 @@ class PixelArrayTypeTest(unittest.TestCase, TestMixin):
         self.assertEqual(repr(ar), "<SubPixelArray(shape=(1, 1), [\n    [0],\n])>")
 
         # 32 bit overflow test
-        surf = pygame.Surface((1, 1), pygame.SRCALPHA, 32)
+        surf = pygame.Surface((3, 3), pygame.SRCALPHA, 32)
         surf.fill("white")
         ar = pygame.PixelArray(surf)
         self.assertEqual(
-            repr(ar), "<PixelArray(shape=(1, 1), [\n    [4294967295],\n])>"
+            repr(ar),
+            "<PixelArray(shape=(3, 3), [\n    [4294967295, 4294967295, 4294967295],\n    [4294967295, 4294967295, 4294967295],\n    [4294967295, 4294967295, 4294967295],\n])>",
         )
 
     def test_zero_size_surface(self):
