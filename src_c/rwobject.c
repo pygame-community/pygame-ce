@@ -511,23 +511,29 @@ pgRWops_FromFileObject(PyObject *obj)
 
     rw = SDL_OpenIO(&iface, helper);
     if (rw == NULL) {
+        helper->close_file = 0;
         iface.close(helper);
         return (SDL_RWops *)RAISE(PyExc_IOError, SDL_GetError());
     }
 
     SDL_PropertiesID props = SDL_GetIOProperties(rw);
     if (!props) {
-        iface.close(helper);
+        /* Do not close the caller's file object on setup failure, and
+         * close the IOStream itself so it is not leaked. */
+        helper->close_file = 0;
+        SDL_CloseIO(rw);
         return (SDL_RWops *)RAISE(PyExc_IOError, SDL_GetError());
     }
 
     if (!SDL_SetBooleanProperty(props, "_pygame_is_file_object", 1)) {
-        iface.close(helper);
+        helper->close_file = 0;
+        SDL_CloseIO(rw);
         return (SDL_RWops *)RAISE(PyExc_IOError, SDL_GetError());
     }
 
     if (!SDL_SetPointerProperty(props, "_pygame_rw_helper", helper)) {
-        iface.close(helper);
+        helper->close_file = 0;
+        SDL_CloseIO(rw);
         return (SDL_RWops *)RAISE(PyExc_IOError, SDL_GetError());
     }
 
