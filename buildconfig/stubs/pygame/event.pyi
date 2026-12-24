@@ -513,20 +513,6 @@ class Event(_GenericEvent):
 
         """
 
-    # this is at the bottom because mypy complains if this declaration comes
-    # before any uses of the dict[] typehinting because of the same naming
-    @property
-    def dict(self) -> dict[str, Any]:
-        """
-        Event attribute dictionary.
-
-        Read-only. The event type specific attributes of an event. The
-        ``dict`` attribute is a synonym for backward compatibility.
-
-        For example, the attributes of a ``KEYDOWN`` event would be ``unicode``,
-        ``key``, and ``mod``
-        """
-
 @final
 @deprecated("Use `Event` instead (EventType is an old alias)")
 class EventType(_GenericEvent):
