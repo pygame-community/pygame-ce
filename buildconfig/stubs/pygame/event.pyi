@@ -487,6 +487,8 @@ class Event(_GenericEvent):
     When creating the object, the attributes may come from a dictionary
     argument with string keys or from keyword arguments.
 
+    .. versionaddedold:: 1.9.2 Mutable attributes.
+
     .. versionchanged:: 2.1.4 This class is also available through the ``pygame.Event``
       alias.
 
