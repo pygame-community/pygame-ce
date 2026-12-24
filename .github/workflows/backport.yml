@@ -1,22 +1,24 @@
 # https://github.com/korthout/backport-action
 name: Backport merged pull request
+
 on: # zizmor: ignore[dangerous-triggers]
+  # Note: a repository actions policy is needed to allow 'pull_request_target'
   pull_request_target:
     types:
       - closed
       - labeled
 
 permissions:
-  contents: write # so it can comment
-  pull-requests: write # so it can create pull requests
+  contents: write # so it can push the backport branch
+  pull-requests: write # so it can create pull requests and comment
 
 jobs:
   backport:
     name: Backport pull request
     runs-on: ubuntu-latest
-    # Run when a merged PR has needs-backport, either:
+    # Run when a merged PR targeting main has the 'needs-backport' label, either:
     # - when the PR is merged, or
-    # - when needs-backport is added after merging
+    # - when 'needs-backport' is added after merging
     if: >
       github.event.pull_request.merged && (
         (
@@ -26,14 +28,17 @@ jobs:
           github.event.action == 'labeled' &&
           github.event.label.name == 'needs-backport'
         )
-      )
+      ) && github.event.pull_request.base.ref == 'main'
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # zizmor: ignore[artipacked]
 
       - name: Create backport pull requests
         uses: korthout/backport-action@ad272ff24e4a8593bf18a951a154ae6af93b26b8 # v5.0.0
         with:
           target_branches: 'main-2.x'
-          label_pattern: '^needs\-backport$'
+          add_labels: 'backport'
+          pull_title: 'Backport #${pull_number}'
+          pull_description: |
+            Backport of #${pull_number} by `${pull_author}` to version `2.x`.
+            (${pull_title})
+          label_pattern: ''
