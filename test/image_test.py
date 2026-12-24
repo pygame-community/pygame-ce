@@ -1,5 +1,6 @@
 import array
 import binascii
+import gc
 import glob
 import io
 import os
@@ -391,6 +392,8 @@ class ImageModuleTest(unittest.TestCase):
 
                 ref = weakref.ref(bytes_stream)
                 del bytes_stream
+                # PyPy does not free objects by refcounting alone.
+                gc.collect()
                 self.assertIsNone(ref())
 
     def test_save_tga(self):
