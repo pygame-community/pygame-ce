@@ -28,8 +28,8 @@ _RectLike_co = TypeVar("_RectLike_co", bound=RectLike, covariant=True)
 class _GenericRect(Collection[_N]):
     """Pygame object for storing rectangular coordinates.
     | :sg:`FRect(left, top, width, height, /) -> FRect`
-    | :sg:`FRect((left, top), (width, height), /) -> FRect`
-    | :sg:`FRect(object, /) -> FRect`
+    | :sg:`FRect(left_top, width_height, /) -> FRect`
+    | :sg:`FRect(rect_like, /) -> FRect`
     | :sg:`FRect() -> FRect`
 
      .. versionadded:: 2.2
@@ -229,7 +229,7 @@ class _GenericRect(Collection[_N]):
     @overload
     def __init__(self, left_top: Point, width_height: Point, /) -> None: ...
     @overload
-    def __init__(self, single_arg: RectLike, /) -> None: ...
+    def __init__(self, rect_like: RectLike, /) -> None: ...
     @overload
     def __init__(self) -> None: ...
     def __len__(self) -> Literal[4]: ...
