@@ -2696,6 +2696,7 @@ PyInit_pygame_static()
 #undef pgRWops_GetFileExtension
 #undef pgRWops_FromFileObject
 #undef pgRWops_FromObject
+#undef pgRWops_ReleaseObject
 
 #include "rwobject.c"
 
