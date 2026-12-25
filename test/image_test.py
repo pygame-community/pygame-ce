@@ -392,8 +392,13 @@ class ImageModuleTest(unittest.TestCase):
 
                 ref = weakref.ref(bytes_stream)
                 del bytes_stream
-                # PyPy does not free objects by refcounting alone.
-                gc.collect()
+                # PyPy does not free objects by refcounting alone, and
+                # a single collection may not release references held
+                # through the C API, so collect until it dies.
+                for _ in range(10):
+                    if ref() is None:
+                        break
+                    gc.collect()
                 self.assertIsNone(ref())
 
     def test_save_tga(self):
