@@ -271,6 +271,10 @@ Sprites are not thread safe. So lock them yourself if using threads.
 
       Each sprite argument can also be an iterator containing Sprites.
 
+      .. versionchanged:: 3.0.0
+         Passing in no sprites or only empty group(s) now returns
+         True, consistent with ``all()`` (a 'vacuous truth')
+
       .. ## Group.has ##
 
    .. method:: update
