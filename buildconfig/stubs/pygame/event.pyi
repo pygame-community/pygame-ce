@@ -454,7 +454,7 @@ class Event:
       From version 2.1.3 ``EventType`` is an alias for ``Event``. Beforehand,
       ``Event`` was a function that returned ``EventType`` instances.
 
-      EventType is now depricated.
+      EventType is now deprecated.
     """
 
     @property
@@ -474,12 +474,12 @@ class Event:
     """
     Event attribute dictionary.
 
-    Read-only. The event type specific attributes of an event.
+    The attribute is Read-only, but the dict itself is mutable. The event type specific attributes of an event.
 
     For example, the attributes of a ``KEYDOWN`` event would be ``unicode``,
-    ``key``, and ``mod``
+    ``key``, and ``mod``.
 
-    The ``dict`` attribute is a synonym for backward compatibility and should not be used.
+    The ``dict`` attribute is an alias for backward compatibility and should not be used.
     """
 
     __hash__: ClassVar[None]  # type: ignore[assignment]
@@ -496,14 +496,7 @@ class Event:
     @property
     def dict(self) -> dict[str, Any]:
         """
-        Event attribute dictionary.
-
-        Read-only. The event type specific attributes of an event.
-
-        For example, the attributes of a ``KEYDOWN`` event would be ``unicode``,
-        ``key``, and ``mod``
-
-        The ``dict`` attribute is a synonym for backward compatibility and __dict__ should be used.
+        The ``dict`` attribute is an alias for backward compatibility and ``__dict__`` should be used.
         """
 
 @final
