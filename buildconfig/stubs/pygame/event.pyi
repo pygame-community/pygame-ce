@@ -434,50 +434,8 @@ def custom_type() -> int:
     .. versionaddedold:: 2.0.0.dev3
     """
 
-class _GenericEvent:
-    # Just exists to avoid duplication of data for Event
-    # and (deprecated) EventType
-
-    @property
-    def type(self) -> int:
-        """
-        Event type identifier.
-
-        Read-only. The event type identifier. For user created event
-        objects, this is the ``type`` argument passed to
-        :class:`pygame.event.Event()`.
-
-        For example, some predefined event identifiers are ``QUIT`` and
-        ``MOUSEMOTION``.
-
-        """
-
-    __dict__: dict[str, Any]
-    __hash__: ClassVar[None]  # type: ignore[assignment]
-    def __init__(
-        self, type: int, dict: dict[str, Any] = ..., **kwargs: Any
-    ) -> None: ...
-    def __getattr__(self, name: str) -> Any: ...
-    def __setattr__(self, name: str, value: Any) -> None: ...
-    def __delattr__(self, name: str) -> None: ...
-    def __bool__(self) -> bool: ...
-
-    # this is at the bottom because mypy complains if this declaration comes
-    # before any uses of the dict[] typehinting because of the same naming
-    @property
-    def dict(self) -> dict[str, Any]:
-        """
-        Event attribute dictionary.
-
-        Read-only. The event type specific attributes of an event. The
-        ``dict`` attribute is a synonym for backward compatibility.
-
-        For example, the attributes of a ``KEYDOWN`` event would be ``unicode``,
-        ``key``, and ``mod``
-        """
-
 @final
-class Event(_GenericEvent):
+class Event:
     """
     Pygame object for representing events.
 
@@ -494,9 +452,9 @@ class Event(_GenericEvent):
 
     .. note::
       From version 2.1.3 ``EventType`` is an alias for ``Event``. Beforehand,
-      ``Event`` was a function that returned ``EventType`` instances. Use of
-      ``Event`` is preferred over ``EventType`` wherever it is possible, as
-      the latter could be deprecated in a future version.
+      ``Event`` was a function that returned ``EventType`` instances.
+
+      EventType is now depricated.
     """
 
     @property
@@ -510,12 +468,47 @@ class Event(_GenericEvent):
 
         For example, some predefined event identifiers are ``QUIT`` and
         ``MOUSEMOTION``.
+        """
 
+    __dict__: dict[str, Any]
+    """
+    Event attribute dictionary.
+
+    Read-only. The event type specific attributes of an event.
+
+    For example, the attributes of a ``KEYDOWN`` event would be ``unicode``,
+    ``key``, and ``mod``
+
+    The ``dict`` attribute is a synonym for backward compatibility and should not be used.
+    """
+
+    __hash__: ClassVar[None]  # type: ignore[assignment]
+    def __init__(
+        self, type: int, dict: dict[str, Any] = ..., **kwargs: Any
+    ) -> None: ...
+    def __getattr__(self, name: str) -> Any: ...
+    def __setattr__(self, name: str, value: Any) -> None: ...
+    def __delattr__(self, name: str) -> None: ...
+    def __bool__(self) -> bool: ...
+
+    # this is at the bottom because mypy complains if this declaration comes
+    # before any uses of the dict[] typehinting because of the same naming
+    @property
+    def dict(self) -> dict[str, Any]:
+        """
+        Event attribute dictionary.
+
+        Read-only. The event type specific attributes of an event.
+
+        For example, the attributes of a ``KEYDOWN`` event would be ``unicode``,
+        ``key``, and ``mod``
+
+        The ``dict`` attribute is a synonym for backward compatibility and __dict__ should be used.
         """
 
 @final
 @deprecated("Use `Event` instead (EventType is an old alias)")
-class EventType(_GenericEvent):
+class EventType(Event):  # type: ignore
     pass
 
 _EventTypes: TypeAlias = int | SequenceLike[int]

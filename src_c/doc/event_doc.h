@@ -16,4 +16,4 @@
 #define DOC_EVENT_CUSTOMTYPE "custom_type() -> int\nMake custom user event type."
 #define DOC_EVENT_EVENT "Event(type, dict=..., **kwargs) -> Event\nPygame object for representing events."
 #define DOC_EVENT_EVENT_TYPE "type -> int\nEvent type identifier."
-#define DOC_EVENT_EVENT_DICT "__dict__ -> dict\nEvent attribute dictionary."
+#define DOC_EVENT_EVENT_DICT "__dict__ -> dict[str, Any]\nEvent attribute dictionary."
