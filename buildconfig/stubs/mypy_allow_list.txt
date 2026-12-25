@@ -27,6 +27,10 @@ pygame\._sdl2\.mixer
 pygame\.sysfont.*
 pygame\.docs.*
 
+# __getattr__ is used instead of __getattribute__ for better attribute access
+pygame\.Event\.__getattr__
+pygame\.event\.Event\.__getattr__
+
 # Remove me when we're checking stubs for SDL3!
 pygame\._audio
 pygame\._sdl3_mixer
