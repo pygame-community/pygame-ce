@@ -580,9 +580,8 @@ pgRWops_ReleaseObject(SDL_RWops *rw)
 #if SDL_VERSION_ATLEAST(3, 0, 0)
     SDL_PropertiesID props = SDL_GetIOProperties(rw);
     if (props) {
-        pgRWHelper *helper =
-            (pgRWHelper *)SDL_GetPointerProperty(props, "_pygame_rw_helper",
-                                                 NULL);
+        pgRWHelper *helper = (pgRWHelper *)SDL_GetPointerProperty(
+            props, "_pygame_rw_helper", NULL);
         if (helper) {
             helper->close_file = 0;
         }
