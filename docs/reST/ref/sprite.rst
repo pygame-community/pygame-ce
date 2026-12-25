@@ -82,6 +82,14 @@ Sprites are not thread safe. So lock them yourself if using threads.
               # Update the position of this object by setting the values of rect.x and rect.y
               self.rect = self.image.get_rect()
 
+   .. versionchanged:: 2.2.0
+      ``image`` and ``rect`` members are now properties
+      initialized to ``None`` and typed as possibly ``None``
+
+   .. versionchanged:: 3.0.0
+      ``image`` and ``rect`` members are no longer properties,
+      and no longer initialized to or typed as ``None``
+
    .. method:: update
 
       | :sl:`method to control sprite behavior`
