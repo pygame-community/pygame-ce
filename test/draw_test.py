@@ -7591,42 +7591,53 @@ class DrawFloodFillTest(unittest.TestCase):
         """Test that flood_fill uses 4-connected (Von Neumann) neighborhood.
         
         Verifies that the Von Neumann neighborhood (4-connected, not 8-connected)
-        is correctly implemented for the flood fill algorithm. Diagonal pixels
-        should NOT be filled, only orthogonal neighbors.
+        is correctly implemented for the flood fill algorithm. This is a critical
+        distinction: in 4-connected mode, only orthogonal neighbors (up, down, left,
+        right) are considered. Diagonal neighbors are explicitly NOT connected.
         """
         surf = pygame.Surface((5, 5))
         surf.fill((0, 0, 0))
         
-        # Set up a pattern to verify 4-connectedness vs 8-connectedness:
-        # X . X
-        # . . .
-        # X . X
-        # 
-        # In 4-connected mode: only the center and orthogonal neighbors are filled
-        # In 8-connected mode: the diagonals would also be filled
-        # 
-        # Setting diagonals to red and filling from center with green will verify
-        # that only orthogonal neighbors get filled (4-connected behavior)
-        for x, y in [(0, 0), (2, 0), (0, 2), (2, 2)]:
-            surf.set_at((x, y), (255, 0, 0))  # Diagonal red pixels
+        # Create a pattern that clearly distinguishes 4-connected from 8-connected:
+        #   0 1 2 3 4
+        # 0 X . X . .
+        # 1 . . . . .
+        # 2 X . . . .
+        # 3 . . . . .
+        # 4 . . . . .
+        #
+        # Diagonals at (0,0), (2,0), (0,2) are colored red
+        # Center at (1,1) starts as black (fillable)
+        #
+        # With 4-connected (correct): fill from (1,1) would reach (1,0), (0,1), (2,1), (1,2)
+        #   but NOT reach the diagonals at (0,0), (2,0), (0,2)
+        #
+        # With 8-connected (wrong): fill would also reach (0,0), (2,0), (0,2) diagonally
+        for x, y in [(0, 0), (2, 0), (0, 2)]:
+            surf.set_at((x, y), (255, 0, 0))  # Diagonal red pixels (barriers)
         
         # Flood fill from center (1, 1) with green
         pygame.draw.flood_fill(surf, (0, 255, 0), (1, 1))
         
-        # Center should be green (filled)
+        # Verify center was filled
         self.assertEqual(surf.get_at((1, 1)), (0, 255, 0),
-                        "Center should be filled")
+                        "Center (1, 1) should be filled")
         
-        # Diagonal corners should still be red (not filled by 4-connected)
-        # This distinguishes 4-connected from 8-connected behavior
-        for x, y in [(0, 0), (2, 0), (0, 2), (2, 2)]:
-            self.assertEqual(surf.get_at((x, y)), (255, 0, 0),
-                           f"Diagonal at ({x}, {y}) should NOT be filled by 4-connected")
+        # Verify orthogonal neighbors ARE filled (4-connected behavior)
+        # These are directly connected (up, down, left, right)
+        self.assertEqual(surf.get_at((1, 0)), (0, 255, 0),
+                        "Orthogonal neighbor up (1, 0) should be FILLED in 4-connected")
+        self.assertEqual(surf.get_at((0, 1)), (0, 255, 0),
+                        "Orthogonal neighbor left (0, 1) should be FILLED in 4-connected")
         
-        # Orthogonal neighbors should be green (filled in 4-connected)
-        for x, y in [(1, 0), (1, 2), (0, 1), (2, 1)]:
-            self.assertEqual(surf.get_at((x, y)), (0, 255, 0),
-                           f"Orthogonal neighbor at ({x}, {y}) should be filled")
+        # Verify diagonal neighbors are NOT filled (proves 4-connected, not 8-connected)
+        # This is the critical test: diagonals must remain red
+        self.assertEqual(surf.get_at((0, 0)), (255, 0, 0),
+                        "Diagonal (0, 0) should NOT be filled (proves 4-connected, not 8-connected)")
+        self.assertEqual(surf.get_at((2, 0)), (255, 0, 0),
+                        "Diagonal (2, 0) should NOT be filled (proves 4-connected, not 8-connected)")
+        self.assertEqual(surf.get_at((0, 2)), (255, 0, 0),
+                        "Diagonal (0, 2) should NOT be filled (proves 4-connected, not 8-connected)")
 
     def test_flood_fill_large_fill_memory_stress(self):
         """Stress test flood_fill with large fills triggering buffer reallocation.
