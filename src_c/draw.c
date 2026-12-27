@@ -2663,8 +2663,9 @@ flood_fill_inner(SDL_Surface *surf, int x1, int y1, Uint32 new_color,
                         return -1;
                     }
 
-                    frontier = realloc(
-                        old_frontier, frontier_bufsize * sizeof(struct point2d));
+                    frontier =
+                        realloc(old_frontier,
+                                frontier_bufsize * sizeof(struct point2d));
                     if (frontier == NULL) {
                         free(old_frontier);
                         free(mask);
