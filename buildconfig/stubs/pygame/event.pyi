@@ -471,7 +471,7 @@ class Event:
         """
 
     @property
-    def __dict__(self) -> dict[str, Any]: # type: ignore[override]
+    def __dict__(self) -> dict[str, Any]:  # type: ignore[override]
         """
         Event attribute dictionary.
 
