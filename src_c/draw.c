@@ -2647,7 +2647,8 @@ flood_fill_inner(SDL_Surface *surf, int x1, int y1, Uint32 new_color,
 
                 if (next_frontier_size == frontier_bufsize) {
                     // grow frontier arrays
-                    struct point2d *old_buf = frontier_next;
+                    struct point2d *old_frontier_next = frontier_next;
+                    struct point2d *old_frontier = frontier;
 
                     frontier_bufsize *= 4;
 
@@ -2656,17 +2657,16 @@ flood_fill_inner(SDL_Surface *surf, int x1, int y1, Uint32 new_color,
                                 frontier_bufsize * sizeof(struct point2d));
                     if (frontier_next == NULL) {
                         free(mask);
-                        free(frontier);
-                        free(old_buf);
+                        free(old_frontier);
+                        free(old_frontier_next);
                         PyErr_NoMemory();
                         return -1;
                     }
 
-                    old_buf = frontier;
                     frontier = realloc(
-                        frontier, frontier_bufsize * sizeof(struct point2d));
+                        old_frontier, frontier_bufsize * sizeof(struct point2d));
                     if (frontier == NULL) {
-                        free(old_buf);
+                        free(old_frontier);
                         free(mask);
                         free(frontier_next);
                         PyErr_NoMemory();

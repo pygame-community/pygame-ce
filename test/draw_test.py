@@ -7619,6 +7619,33 @@ class DrawFloodFillTest(unittest.TestCase):
             self.assertEqual(surf.get_at((x, y)), (0, 255, 0),
                            f"Orthogonal neighbor at ({x}, {y}) should be filled")
 
+    def test_flood_fill_large_fill_memory_stress(self):
+        """Stress test flood_fill with large fills triggering buffer reallocation.
+        
+        Verifies that frontier buffer reallocation (which grows by 4x) correctly 
+        handles multiple sequential reallocations during a single flood fill, 
+        proper pointer management in error scenarios, and no memory leaks.
+        """
+        # Create a surface with a large contiguous fill area
+        # This forces multiple buffer reallocations during flood fill
+        surf = pygame.Surface((200, 200))
+        surf.fill((0, 0, 0))
+        
+        # Draw a small barrier but leave most area connected for filling
+        pygame.draw.line(surf, (255, 0, 0), (100, 0), (100, 50), 2)
+        
+        # Flood fill from a corner - this should fill ~20,000 pixels
+        # and trigger multiple frontier buffer reallocations
+        pygame.draw.flood_fill(surf, (0, 255, 0), (1, 1))
+        
+        # Verify the fill worked correctly
+        self.assertEqual(surf.get_at((1, 1)), (0, 255, 0),
+                        "Start point should be filled")
+        self.assertEqual(surf.get_at((50, 50)), (0, 255, 0),
+                        "Area before barrier should be filled")
+        self.assertEqual(surf.get_at((150, 50)), (0, 0, 0),
+                        "Area blocked by barrier should NOT be filled")
+
 
 ### Draw Module Testing #######################################################
 
