@@ -7625,23 +7625,23 @@ class DrawFloodFillTest(unittest.TestCase):
         
         # Verify center was filled
         self.assertEqual(surf.get_at((1, 1)), (0, 255, 0),
-                        "Center (1, 1) should be filled")
+                         "Center (1, 1) should be filled")
         
         # Verify orthogonal neighbors ARE filled (4-connected behavior)
         # These are directly connected (up, down, left, right)
         self.assertEqual(surf.get_at((1, 0)), (0, 255, 0),
-                        "Orthogonal neighbor up (1, 0) should be FILLED in 4-connected")
+                         "Orthogonal neighbor up (1, 0) should be FILLED in 4-connected")
         self.assertEqual(surf.get_at((0, 1)), (0, 255, 0),
-                        "Orthogonal neighbor left (0, 1) should be FILLED in 4-connected")
+                         "Orthogonal neighbor left (0, 1) should be FILLED in 4-connected")
         
         # Verify diagonal neighbors are NOT filled (proves 4-connected, not 8-connected)
         # This is the critical test: diagonals must remain red
         self.assertEqual(surf.get_at((0, 0)), (255, 0, 0),
-                        "Diagonal (0, 0) should NOT be filled (proves 4-connected, not 8-connected)")
+                         "Diagonal (0, 0) should NOT be filled (proves 4-connected, not 8-connected)")
         self.assertEqual(surf.get_at((2, 0)), (255, 0, 0),
-                        "Diagonal (2, 0) should NOT be filled (proves 4-connected, not 8-connected)")
+                         "Diagonal (2, 0) should NOT be filled (proves 4-connected, not 8-connected)")
         self.assertEqual(surf.get_at((0, 2)), (255, 0, 0),
-                        "Diagonal (0, 2) should NOT be filled (proves 4-connected, not 8-connected)")
+                         "Diagonal (0, 2) should NOT be filled (proves 4-connected, not 8-connected)")
 
     def test_flood_fill_large_fill_memory_stress(self):
         """Stress test flood_fill with large fills triggering buffer reallocation.
