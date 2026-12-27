@@ -31,6 +31,11 @@ pygame\.docs.*
 pygame\.Event\.__getattr__
 pygame\.event\.Event\.__getattr__
 
+# stubtest edge case issue where Event's class namespace __dict__
+# shadows its own instance member descriptor for __dict__
+pygame\.Event\.__dict__
+pygame\.event\.Event\.__dict__
+
 # Remove me when we're checking stubs for SDL3!
 pygame\._audio
 pygame\._sdl3_mixer

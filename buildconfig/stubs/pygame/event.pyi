@@ -470,17 +470,18 @@ class Event:
         ``MOUSEMOTION``.
         """
 
-    __dict__: dict[str, Any]
-    """
-    Event attribute dictionary.
+    @property
+    def __dict__(self) -> dict[str, Any]: # type: ignore[override]
+        """
+        Event attribute dictionary.
 
-    The attribute is Read-only, but the dict itself is mutable. The event type specific attributes of an event.
+        The attribute is read-only, but the dict itself is mutable. The event type specific attributes of an event.
 
-    For example, the attributes of a ``KEYDOWN`` event would be ``unicode``,
-    ``key``, and ``mod``.
+        For example, the attributes of a ``KEYDOWN`` event would be ``unicode``,
+        ``key``, and ``mod``.
 
-    The ``dict`` attribute is an alias for backward compatibility and should not be used.
-    """
+        The ``dict`` attribute is an alias for backward compatibility and should not be used.
+        """
 
     __hash__: ClassVar[None]  # type: ignore[assignment]
     def __init__(
