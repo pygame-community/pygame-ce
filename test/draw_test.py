@@ -7536,41 +7536,45 @@ class DrawFloodFillTest(unittest.TestCase):
         self.assertEqual(surf.get_at((5, 5)), (0, 0, 0),
                         "Area outside clipping region should remain black")
 
-    def test_flood_fill_negative_clip_coordinates(self):
-        """Test flood_fill with negative clipping rectangle coordinates.
+    def test_flood_fill_clamped_clip_rectangle(self):
+        """Test flood_fill with clipping rectangles that have negative offsets.
         
-        Verifies correct handling of coordinates when clipping rectangle 
-        has negative offsets. Clipping rectangles are clamped to surface bounds,
-        so this test verifies the clipping behavior works correctly.
+        Verifies that flood_fill works correctly when Surface.set_clip() clamps
+        a clipping rectangle with negative offsets to the surface bounds.
+        
+        Note: This test covers clipped-rectangle behavior (clamping to bounds),
+        not signed-coordinate handling in flood_fill itself. Surface.set_clip()
+        clamps the rectangle to [0, width) x [0, height) before flood_fill_inner()
+        reads it, so flood_fill never receives negative clip origins from this setup.
         """
-        # Create a surface with a negative clipping rectangle
+        # Create a surface with a clipping rectangle that has negative offsets
         surf = pygame.Surface((50, 50))
         surf.fill((0, 0, 0))  # Black background
         
-        # Set a clipping region that starts at negative coordinates
-        # Clipping from (-10, -10) with size (60, 60) is clamped to surface bounds (0, 0, 50, 50)
+        # Set a clipping region from negative coordinates
+        # Surface.set_clip() clamps this to bounds (0, 0, 50, 50) before flood_fill sees it
         clip_rect = pygame.Rect(-10, -10, 60, 60)
         surf.set_clip(clip_rect)
         
-        # Place a red pixel at a valid position within the clipped region
+        # Place a red pixel at a valid position within the clamped clipping region
         surf.set_at((5, 5), (255, 0, 0))
         
         # Flood fill from (5, 5) with green
         pygame.draw.flood_fill(surf, (0, 255, 0), (5, 5))
         
-        # Verify the fill worked correctly with the clipped region
+        # Verify the fill worked correctly with the clamped region
         self.assertEqual(surf.get_at((5, 5)), (0, 255, 0),
-                        "Flood fill should work with clipped region")
+                        "Flood fill should work with clamped clip region")
         
         # Also verify that unfilled areas remain black
         self.assertEqual(surf.get_at((0, 0)), (0, 0, 0),
-                        "Area outside clipping region should remain black")
+                        "Area outside clamped clipping region should remain black")
         
-        # Test with a more extreme negative offset
+        # Test with a more extreme negative offset (clamps to smaller region)
         surf2 = pygame.Surface((100, 100))
         surf2.fill((0, 0, 0))
         
-        # Clip region from (-50, -50) to (50, 50) - clamped to surface bounds (0, 0, 50, 50)
+        # Clip from (-50, -50) with size (100, 100) clamps to surface bounds (0, 0, 50, 50)
         extreme_clip = pygame.Rect(-50, -50, 100, 100)
         surf2.set_clip(extreme_clip)
         
@@ -7580,7 +7584,7 @@ class DrawFloodFillTest(unittest.TestCase):
         # Verify fill respects the clamped bounds
         self.assertEqual(surf2.get_at((0, 0)), (255, 0, 0),
                         "Start point should be filled")
-        # Last included pixel within clipped region
+        # Last included pixel within clamped region
         self.assertEqual(surf2.get_at((49, 49)), (255, 0, 0),
                         "Fill should extend to last included pixel (49, 49)")
         # Exclusive boundary - outside clipped region
