@@ -860,7 +860,7 @@ RectExport_dealloc(RectObject *self)
         PyObject_ClearWeakRefs((PyObject *)self);
     }
 
-#ifdef PYPY_VERSION
+#ifdef RectOptional_FREELIST
     /* Only instances of the base pygame.Rect class are allowed in the
      * current freelist implementation (subclasses are not allowed) */
     if (RectOptional_Freelist_Num < RectOptional_FreelistlimitNumberName - 1 &&
