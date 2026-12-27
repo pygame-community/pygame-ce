@@ -312,9 +312,9 @@ class _GenericRect(Collection[_N]):
         .. versionchanged:: 2.5.2 the argument ``scale_by`` can now be passed as a positional argument
         """
     @overload
-    def scale_by_ip(self, x: float, y: float = ...) -> None: ...
+    def scale_by_ip(self, x: float, y: float) -> None: ...
     @overload
-    def scale_by_ip(self, scale_by: Point) -> None:
+    def scale_by_ip(self, scale_by: Point | float) -> None:
         """Grow or shrink the rectangle size, in place.
 
         Same as the ``Rect.scale_by()`` method, but operates in place.

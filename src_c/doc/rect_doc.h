@@ -7,7 +7,7 @@
 #define DOC_RECT_INFLATE "inflate(x, y, /) -> Rect\ninflate(inflate_by, /) -> Rect\nGrow or shrink the rectangle size."
 #define DOC_RECT_INFLATEIP "inflate_ip(x, y, /) -> None\ninflate_ip(inflate_by, /) -> None\nGrow or shrink the rectangle size, in place."
 #define DOC_RECT_SCALEBY "scale_by(x, y) -> Rect\nscale_by(scale_by) -> Rect\nScale the rectangle by given a multiplier."
-#define DOC_RECT_SCALEBYIP "scale_by_ip(x, y=...) -> None\nscale_by_ip(scale_by) -> None\nGrow or shrink the rectangle size, in place."
+#define DOC_RECT_SCALEBYIP "scale_by_ip(x, y) -> None\nscale_by_ip(scale_by) -> None\nGrow or shrink the rectangle size, in place."
 #define DOC_RECT_UPDATE "update(rect, /) -> None\nupdate(left_top, width_height, /) -> None\nupdate(left, top, width, height, /) -> None\nSets the position and size of the rectangle."
 #define DOC_RECT_CLAMP "clamp(rect, /) -> Rect\nclamp(left_top, width_height, /) -> Rect\nclamp(left, top, width, height, /) -> Rect\nMoves the rectangle inside another."
 #define DOC_RECT_CLAMPIP "clamp_ip(rect, /) -> None\nclamp_ip(left_top, width_height, /) -> None\nclamp_ip(left, top, width, height, /) -> None\nMoves the rectangle inside another, in place."
