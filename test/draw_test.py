@@ -179,25 +179,25 @@ class DrawTestCase(unittest.TestCase):
 
 class DrawPointsSequenceErrorTest(unittest.TestCase):
     """Test error handling in drawing functions that accept point sequences.
-    
+
     Tests exception handling when point sequences fail during item retrieval.
-    Previously, draw.lines, draw.aalines, and draw.polygon would terminate 
+    Previously, draw.lines, draw.aalines, and draw.polygon would terminate
     Python when a points sequence raised from __getitem__.
-    
+
     This test verifies that:
     - Exceptions during point retrieval are properly propagated
     - The surface is not left in a locked state
     - No partial drawing occurs on the surface
     """
-    
+
     def test_points_item_exception(self):
         """Verify that drawing functions handle sequence __getitem__ failures.
-        
+
         Creates a custom sequence that raises RuntimeError when accessing a
         specific index. Tests that all multipoint drawing functions
         (lines, aalines, polygon) properly handle this exception and clean up.
         """
-        
+
         # Custom sequence class that simulates a __getitem__ failure
         class FailingPoints:
             def __init__(self, fail_at):
@@ -215,7 +215,10 @@ class DrawPointsSequenceErrorTest(unittest.TestCase):
 
         # Test all drawing functions that accept point sequences
         draw_calls = (
-            ("lines", lambda surface, points: draw.lines(surface, "red", False, points)),
+            (
+                "lines",
+                lambda surface, points: draw.lines(surface, "red", False, points),
+            ),
             (
                 "aalines",
                 lambda surface, points: draw.aalines(surface, "red", False, points),
@@ -226,20 +229,20 @@ class DrawPointsSequenceErrorTest(unittest.TestCase):
                 lambda surface, points: draw.polygon(surface, "red", points, 1),
             ),
         )
-        
+
         # Test each drawing function with failure at different indices
         for name, draw_call in draw_calls:
             for fail_at in (0, 2):
                 with self.subTest(function=name, fail_at=fail_at):
                     surface = pygame.Surface((3, 3))
-                    
+
                     # Verify that the exception is properly raised and propagated
                     with self.assertRaisesRegex(RuntimeError, "point retrieval failed"):
                         draw_call(surface, FailingPoints(fail_at))
-                    
+
                     # Verify surface was not left locked after exception
                     self.assertFalse(surface.get_locked())
-                    
+
                     # Verify no partial drawing occurred (surface should still be black)
                     self.assertEqual(surface.get_at((0, 0)), pygame.Color("black"))
 
@@ -7489,59 +7492,107 @@ class DrawFloodFillTest(unittest.TestCase):
 
     def test_flood_fill_boundary_coordinates(self):
         """Test flood_fill with coordinates at or near surface boundaries.
-        
+
         Verifies that coordinates are correctly handled when they:
         - Are at (0, 0), (width-1, height-1) corners
-        - Approach clipping region edges
-        - Use signed/unsigned comparison semantics correctly
+        - Correctly traverses orthogonal neighbors at boundary positions
         """
         # Test at all four corners of a surface
+        # Fill the entire surface black, then fill from each corner to verify
+        # that boundary traversal works correctly (all corners and their neighbors filled)
         for x, y in [(0, 0), (99, 0), (99, 99), (0, 99)]:
             with self.subTest(corner=(x, y)):
                 surf = pygame.Surface((100, 100))
-                surf.fill((0, 0, 0))
-                
-                # Place a colored point at the corner
-                surf.set_at((x, y), (255, 0, 0))
-                
-                # Flood fill from the corner
+                surf.fill((0, 0, 0))  # Fill entire surface with black
+
+                # Flood fill from the corner with green
+                # This tests that boundary checks don't reject valid neighbors
                 pygame.draw.flood_fill(surf, (0, 255, 0), (x, y))
-                
+
                 # Verify the corner was filled
-                self.assertEqual(surf.get_at((x, y)), (0, 255, 0),
-                               f"Corner ({x}, {y}) should be filled")
-        
+                self.assertEqual(
+                    surf.get_at((x, y)),
+                    (0, 255, 0),
+                    f"Corner ({x}, {y}) should be filled",
+                )
+
+                # Verify orthogonal neighbors are filled (boundary traversal works)
+                # This proves that bounds checking doesn't incorrectly reject valid neighbors
+                if x > 0:
+                    self.assertEqual(
+                        surf.get_at((x - 1, y)),
+                        (0, 255, 0),
+                        f"Left neighbor of corner ({x}, {y}) should be filled",
+                    )
+                if x < 99:
+                    self.assertEqual(
+                        surf.get_at((x + 1, y)),
+                        (0, 255, 0),
+                        f"Right neighbor of corner ({x}, {y}) should be filled",
+                    )
+                if y > 0:
+                    self.assertEqual(
+                        surf.get_at((x, y - 1)),
+                        (0, 255, 0),
+                        f"Top neighbor of corner ({x}, {y}) should be filled",
+                    )
+                if y < 99:
+                    self.assertEqual(
+                        surf.get_at((x, y + 1)),
+                        (0, 255, 0),
+                        f"Bottom neighbor of corner ({x}, {y}) should be filled",
+                    )
+
+    def test_flood_fill_clipping_region_respect(self):
+        """Test flood_fill respects clipping rectangle boundaries.
+
+        Verifies that flood_fill correctly stops at the edges of the clipping
+        region when set via Surface.set_clip(). This is distinct from coordinate
+        boundary handling; it tests that the fill stops at clipping region edges.
+        """
         # Test with clipping rectangle at non-zero offset
         surf = pygame.Surface((100, 100))
         surf.fill((0, 0, 0))
-        
+
         # Set up a clipped region: (10, 10) to (60, 60) with size (50, 50)
         # This means pixels (10, 10) through (59, 59) are inside, (60, 60) is outside
         clip_rect = pygame.Rect(10, 10, 50, 50)
         surf.set_clip(clip_rect)
-        
+
         # Flood fill should respect the clipping region
         pygame.draw.flood_fill(surf, (255, 0, 0), (30, 30))
-        
+
         # Inside clip rect should be filled
-        self.assertEqual(surf.get_at((30, 30)), (255, 0, 0),
-                        "Center of clipped region should be filled")
+        self.assertEqual(
+            surf.get_at((30, 30)),
+            (255, 0, 0),
+            "Center of clipped region should be filled",
+        )
         # Last included pixel within clip rect (59, 59) should be filled
-        self.assertEqual(surf.get_at((59, 59)), (255, 0, 0),
-                        "Last included pixel (59, 59) should be filled")
+        self.assertEqual(
+            surf.get_at((59, 59)),
+            (255, 0, 0),
+            "Last included pixel (59, 59) should be filled",
+        )
         # Exclusive boundary at (60, 60) should not be filled
-        self.assertEqual(surf.get_at((60, 60)), (0, 0, 0),
-                        "Exclusive boundary (60, 60) should remain unfilled")
+        self.assertEqual(
+            surf.get_at((60, 60)),
+            (0, 0, 0),
+            "Exclusive boundary (60, 60) should remain unfilled",
+        )
         # Outside clip rect should still be black
-        self.assertEqual(surf.get_at((5, 5)), (0, 0, 0),
-                        "Area outside clipping region should remain black")
+        self.assertEqual(
+            surf.get_at((5, 5)),
+            (0, 0, 0),
+            "Area outside clipping region should remain black",
+        )
 
     def test_flood_fill_clamped_clip_rectangle(self):
         """Test flood_fill with clipping rectangles that have negative offsets.
-        
+
         Verifies that flood_fill works correctly when Surface.set_clip() clamps
         a clipping rectangle with negative offsets to the surface bounds.
-        
+
         Note: This test covers clipped-rectangle behavior (clamping to bounds),
         not signed-coordinate handling in flood_fill itself. Surface.set_clip()
         clamps the rectangle to [0, width) x [0, height) before flood_fill_inner()
@@ -7550,50 +7601,63 @@ class DrawFloodFillTest(unittest.TestCase):
         # Create a surface with a clipping rectangle that has negative offsets
         surf = pygame.Surface((50, 50))
         surf.fill((0, 0, 0))  # Black background
-        
+
         # Set a clipping region from negative coordinates
         # Surface.set_clip() clamps this to bounds (0, 0, 50, 50) before flood_fill sees it
         clip_rect = pygame.Rect(-10, -10, 60, 60)
         surf.set_clip(clip_rect)
-        
+
         # Place a red pixel at a valid position within the clamped clipping region
         surf.set_at((5, 5), (255, 0, 0))
-        
+
         # Flood fill from (5, 5) with green
         pygame.draw.flood_fill(surf, (0, 255, 0), (5, 5))
-        
+
         # Verify the fill worked correctly with the clamped region
-        self.assertEqual(surf.get_at((5, 5)), (0, 255, 0),
-                        "Flood fill should work with clamped clip region")
-        
+        self.assertEqual(
+            surf.get_at((5, 5)),
+            (0, 255, 0),
+            "Flood fill should work with clamped clip region",
+        )
+
         # Also verify that unfilled areas remain black
-        self.assertEqual(surf.get_at((0, 0)), (0, 0, 0),
-                        "Area outside clamped clipping region should remain black")
-        
+        self.assertEqual(
+            surf.get_at((0, 0)),
+            (0, 0, 0),
+            "Area outside clamped clipping region should remain black",
+        )
+
         # Test with a more extreme negative offset (clamps to smaller region)
         surf2 = pygame.Surface((100, 100))
         surf2.fill((0, 0, 0))
-        
+
         # Clip from (-50, -50) with size (100, 100) clamps to surface bounds (0, 0, 50, 50)
         extreme_clip = pygame.Rect(-50, -50, 100, 100)
         surf2.set_clip(extreme_clip)
-        
+
         # Fill from corner with clamped clip
         pygame.draw.flood_fill(surf2, (255, 0, 0), (0, 0))
-        
+
         # Verify fill respects the clamped bounds
-        self.assertEqual(surf2.get_at((0, 0)), (255, 0, 0),
-                        "Start point should be filled")
+        self.assertEqual(
+            surf2.get_at((0, 0)), (255, 0, 0), "Start point should be filled"
+        )
         # Last included pixel within clamped region
-        self.assertEqual(surf2.get_at((49, 49)), (255, 0, 0),
-                        "Fill should extend to last included pixel (49, 49)")
+        self.assertEqual(
+            surf2.get_at((49, 49)),
+            (255, 0, 0),
+            "Fill should extend to last included pixel (49, 49)",
+        )
         # Exclusive boundary - outside clipped region
-        self.assertEqual(surf2.get_at((50, 50)), (0, 0, 0),
-                        "Pixel at boundary (50, 50) should remain unfilled")
+        self.assertEqual(
+            surf2.get_at((50, 50)),
+            (0, 0, 0),
+            "Pixel at boundary (50, 50) should remain unfilled",
+        )
 
     def test_flood_fill_neighborhood_correctness(self):
         """Test that flood_fill uses 4-connected (Von Neumann) neighborhood.
-        
+
         Verifies that the Von Neumann neighborhood (4-connected, not 8-connected)
         is correctly implemented for the flood fill algorithm. This is a critical
         distinction: in 4-connected mode, only orthogonal neighbors (up, down, left,
@@ -7601,7 +7665,7 @@ class DrawFloodFillTest(unittest.TestCase):
         """
         surf = pygame.Surface((5, 5))
         surf.fill((0, 0, 0))
-        
+
         # Create a pattern that clearly distinguishes 4-connected from 8-connected:
         #   0 1 2 3 4
         # 0 X . X . .
@@ -7619,34 +7683,50 @@ class DrawFloodFillTest(unittest.TestCase):
         # With 8-connected (wrong): fill would also reach (0,0), (2,0), (0,2) diagonally
         for x, y in [(0, 0), (2, 0), (0, 2)]:
             surf.set_at((x, y), (255, 0, 0))  # Diagonal red pixels (barriers)
-        
+
         # Flood fill from center (1, 1) with green
         pygame.draw.flood_fill(surf, (0, 255, 0), (1, 1))
-        
+
         # Verify center was filled
-        self.assertEqual(surf.get_at((1, 1)), (0, 255, 0),
-                         "Center (1, 1) should be filled")
-        
+        self.assertEqual(
+            surf.get_at((1, 1)), (0, 255, 0), "Center (1, 1) should be filled"
+        )
+
         # Verify orthogonal neighbors ARE filled (4-connected behavior)
         # These are directly connected (up, down, left, right)
-        self.assertEqual(surf.get_at((1, 0)), (0, 255, 0),
-                         "Orthogonal neighbor up (1, 0) should be FILLED in 4-connected")
-        self.assertEqual(surf.get_at((0, 1)), (0, 255, 0),
-                         "Orthogonal neighbor left (0, 1) should be FILLED in 4-connected")
-        
+        self.assertEqual(
+            surf.get_at((1, 0)),
+            (0, 255, 0),
+            "Orthogonal neighbor up (1, 0) should be FILLED in 4-connected",
+        )
+        self.assertEqual(
+            surf.get_at((0, 1)),
+            (0, 255, 0),
+            "Orthogonal neighbor left (0, 1) should be FILLED in 4-connected",
+        )
+
         # Verify diagonal neighbors are NOT filled (proves 4-connected, not 8-connected)
         # This is the critical test: diagonals must remain red
-        self.assertEqual(surf.get_at((0, 0)), (255, 0, 0),
-                         "Diagonal (0, 0) should NOT be filled (proves 4-connected, not 8-connected)")
-        self.assertEqual(surf.get_at((2, 0)), (255, 0, 0),
-                         "Diagonal (2, 0) should NOT be filled (proves 4-connected, not 8-connected)")
-        self.assertEqual(surf.get_at((0, 2)), (255, 0, 0),
-                         "Diagonal (0, 2) should NOT be filled (proves 4-connected, not 8-connected)")
+        self.assertEqual(
+            surf.get_at((0, 0)),
+            (255, 0, 0),
+            "Diagonal (0, 0) should NOT be filled (proves 4-connected, not 8-connected)",
+        )
+        self.assertEqual(
+            surf.get_at((2, 0)),
+            (255, 0, 0),
+            "Diagonal (2, 0) should NOT be filled (proves 4-connected, not 8-connected)",
+        )
+        self.assertEqual(
+            surf.get_at((0, 2)),
+            (255, 0, 0),
+            "Diagonal (0, 2) should NOT be filled (proves 4-connected, not 8-connected)",
+        )
 
     def test_flood_fill_large_fill_memory_stress(self):
         """Stress test flood_fill with large fills triggering buffer reallocation.
-        
-        Verifies that frontier buffer reallocation (which grows by 4x) correctly 
+
+        Verifies that frontier buffer reallocation (which grows by 4x) correctly
         handles multiple sequential reallocations during a single flood fill.
         Note: This test does not cover allocation failure cleanup or memory leak detection.
         """
@@ -7654,23 +7734,28 @@ class DrawFloodFillTest(unittest.TestCase):
         # This forces multiple buffer reallocations during flood fill
         surf = pygame.Surface((200, 200))
         surf.fill((0, 0, 0))
-        
+
         # Draw a barrier that completely blocks the flood fill
         # Extend it full height (y=0 to y=199) to prevent flow around the barrier
         pygame.draw.line(surf, (255, 0, 0), (100, 0), (100, 199), 2)
-        
+
         # Flood fill from a corner - this should fill ~10,000 pixels
         # and trigger multiple frontier buffer reallocations
         pygame.draw.flood_fill(surf, (0, 255, 0), (1, 1))
-        
+
         # Verify the fill worked correctly
-        self.assertEqual(surf.get_at((1, 1)), (0, 255, 0),
-                        "Start point should be filled")
-        self.assertEqual(surf.get_at((50, 50)), (0, 255, 0),
-                        "Area before barrier should be filled")
+        self.assertEqual(
+            surf.get_at((1, 1)), (0, 255, 0), "Start point should be filled"
+        )
+        self.assertEqual(
+            surf.get_at((50, 50)), (0, 255, 0), "Area before barrier should be filled"
+        )
         # With barrier extending full height, there's no path around it at (150, 50)
-        self.assertEqual(surf.get_at((150, 50)), (0, 0, 0),
-                        "Area blocked by full-height barrier should NOT be filled")
+        self.assertEqual(
+            surf.get_at((150, 50)),
+            (0, 0, 0),
+            "Area blocked by full-height barrier should NOT be filled",
+        )
 
 
 ### Draw Module Testing #######################################################
