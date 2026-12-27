@@ -7515,7 +7515,8 @@ class DrawFloodFillTest(unittest.TestCase):
         surf = pygame.Surface((100, 100))
         surf.fill((0, 0, 0))
         
-        # Set up a clipped region
+        # Set up a clipped region: (10, 10) to (60, 60) with size (50, 50)
+        # This means pixels (10, 10) through (59, 59) are inside, (60, 60) is outside
         clip_rect = pygame.Rect(10, 10, 50, 50)
         surf.set_clip(clip_rect)
         
@@ -7523,9 +7524,17 @@ class DrawFloodFillTest(unittest.TestCase):
         pygame.draw.flood_fill(surf, (255, 0, 0), (30, 30))
         
         # Inside clip rect should be filled
-        self.assertEqual(surf.get_at((30, 30)), (255, 0, 0))
-        # Outside clip rect should still be black (or background color)
-        self.assertEqual(surf.get_at((5, 5)), (0, 0, 0))
+        self.assertEqual(surf.get_at((30, 30)), (255, 0, 0),
+                        "Center of clipped region should be filled")
+        # Last included pixel within clip rect (59, 59) should be filled
+        self.assertEqual(surf.get_at((59, 59)), (255, 0, 0),
+                        "Last included pixel (59, 59) should be filled")
+        # Exclusive boundary at (60, 60) should not be filled
+        self.assertEqual(surf.get_at((60, 60)), (0, 0, 0),
+                        "Exclusive boundary (60, 60) should remain unfilled")
+        # Outside clip rect should still be black
+        self.assertEqual(surf.get_at((5, 5)), (0, 0, 0),
+                        "Area outside clipping region should remain black")
 
     def test_flood_fill_negative_clip_coordinates(self):
         """Test flood_fill with negative clipping rectangle coordinates.
@@ -7632,7 +7641,7 @@ class DrawFloodFillTest(unittest.TestCase):
         surf.fill((0, 0, 0))
         
         # Draw a barrier that completely blocks the flood fill
-        # Extend it full height to prevent flow around the barrier
+        # Extend it full height (y=0 to y=199) to prevent flow around the barrier
         pygame.draw.line(surf, (255, 0, 0), (100, 0), (100, 199), 2)
         
         # Flood fill from a corner - this should fill ~10,000 pixels
@@ -7644,9 +7653,9 @@ class DrawFloodFillTest(unittest.TestCase):
                         "Start point should be filled")
         self.assertEqual(surf.get_at((50, 50)), (0, 255, 0),
                         "Area before barrier should be filled")
-        # Verify barrier blocks the fill on the other side
+        # With barrier extending full height, there's no path around it at (150, 50)
         self.assertEqual(surf.get_at((150, 50)), (0, 0, 0),
-                        "Area blocked by barrier should NOT be filled")
+                        "Area blocked by full-height barrier should NOT be filled")
 
 
 ### Draw Module Testing #######################################################
