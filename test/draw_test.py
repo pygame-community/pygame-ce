@@ -177,6 +177,73 @@ class DrawTestCase(unittest.TestCase):
     draw_aalines = staticmethod(draw.aalines)
 
 
+class DrawPointsSequenceErrorTest(unittest.TestCase):
+    """Test error handling in drawing functions that accept point sequences.
+    
+    Tests exception handling when point sequences fail during item retrieval.
+    Previously, draw.lines, draw.aalines, and draw.polygon would terminate 
+    Python when a points sequence raised from __getitem__.
+    
+    This test verifies that:
+    - Exceptions during point retrieval are properly propagated
+    - The surface is not left in a locked state
+    - No partial drawing occurs on the surface
+    """
+    
+    def test_points_item_exception(self):
+        """Verify that drawing functions handle sequence __getitem__ failures.
+        
+        Creates a custom sequence that raises RuntimeError when accessing a
+        specific index. Tests that all multipoint drawing functions
+        (lines, aalines, polygon) properly handle this exception and clean up.
+        """
+        
+        # Custom sequence class that simulates a __getitem__ failure
+        class FailingPoints:
+            def __init__(self, fail_at):
+                # Index at which __getitem__ should raise an exception
+                self.fail_at = fail_at
+
+            def __len__(self):
+                return 3
+
+            def __getitem__(self, index):
+                # Raise exception at the specified index to simulate failure
+                if index == self.fail_at:
+                    raise RuntimeError("point retrieval failed")
+                return ((0, 0), (1, 0), (1, 1))[index]
+
+        # Test all drawing functions that accept point sequences
+        draw_calls = (
+            ("lines", lambda surface, points: draw.lines(surface, "red", False, points)),
+            (
+                "aalines",
+                lambda surface, points: draw.aalines(surface, "red", False, points),
+            ),
+            ("polygon", lambda surface, points: draw.polygon(surface, "red", points)),
+            (
+                "polygon outline",
+                lambda surface, points: draw.polygon(surface, "red", points, 1),
+            ),
+        )
+        
+        # Test each drawing function with failure at different indices
+        for name, draw_call in draw_calls:
+            for fail_at in (0, 2):
+                with self.subTest(function=name, fail_at=fail_at):
+                    surface = pygame.Surface((3, 3))
+                    
+                    # Verify that the exception is properly raised and propagated
+                    with self.assertRaisesRegex(RuntimeError, "point retrieval failed"):
+                        draw_call(surface, FailingPoints(fail_at))
+                    
+                    # Verify surface was not left locked after exception
+                    self.assertFalse(surface.get_locked())
+                    
+                    # Verify no partial drawing occurred (surface should still be black)
+                    self.assertEqual(surface.get_at((0, 0)), pygame.Color("black"))
+
+
 ### Ellipse Testing ###########################################################
 
 

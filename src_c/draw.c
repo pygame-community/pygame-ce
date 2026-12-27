@@ -380,16 +380,20 @@ aalines(PyObject *self, PyObject *arg, PyObject *kwargs)
 
     for (loop = 0; loop < length; ++loop) {
         item = PySequence_GetItem(points, loop);
-        result = pg_TwoFloatsFromObj(item, &x, &y);
-        if (loop == 0) {
-            l = (int)x;
-            t = (int)y;
+        if (!item) {
+            PyMem_Free(points_buf);
+            return NULL;
         }
+        result = pg_TwoFloatsFromObj(item, &x, &y);
         Py_DECREF(item);
 
         if (!result) {
             PyMem_Free(points_buf);
             return RAISE(PyExc_TypeError, "points must be number pairs");
+        }
+        if (loop == 0) {
+            l = (int)x;
+            t = (int)y;
         }
 
         xlist[loop] = x;
@@ -584,6 +588,11 @@ lines(PyObject *self, PyObject *arg, PyObject *kwargs)
 
     for (loop = 0; loop < length; ++loop) {
         item = PySequence_GetItem(points, loop);
+        if (!item) {
+            PyMem_Free(xlist);
+            PyMem_Free(ylist);
+            return NULL;
+        }
         result = pg_TwoIntsFromObj(item, &x, &y);
         Py_DECREF(item);
 
@@ -1119,16 +1128,20 @@ polygon(PyObject *self, PyObject *arg, PyObject *kwargs)
 
     for (loop = 0; loop < length; ++loop) {
         item = PySequence_GetItem(points, loop);
-        result = pg_TwoIntsFromObj(item, &x, &y);
-        if (loop == 0) {
-            l = x;
-            t = y;
+        if (!item) {
+            PyMem_Free(points_buf);
+            return NULL;
         }
+        result = pg_TwoIntsFromObj(item, &x, &y);
         Py_DECREF(item);
 
         if (!result) {
             PyMem_Free(points_buf);
             return RAISE(PyExc_TypeError, "points must be number pairs");
+        }
+        if (loop == 0) {
+            l = x;
+            t = y;
         }
 
         xlist[loop] = x;
