@@ -1626,7 +1626,7 @@ pg_EventGetAttr(PyObject *o, PyObject *attr_name)
     if (!result) {
         return PyObject_GenericGetAttr(o, attr_name);
     }
-    return result;
+    return Py_NewRef(result);
 }
 
 int
