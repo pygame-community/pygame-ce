@@ -7531,31 +7531,27 @@ class DrawFloodFillTest(unittest.TestCase):
         """Test flood_fill with negative clipping rectangle coordinates.
         
         Verifies correct handling of coordinates when clipping rectangle 
-        has negative offsets. This catches potential type conversion bugs 
-        in coordinate arithmetic.
+        has negative offsets. Clipping rectangles are clamped to surface bounds,
+        so this test verifies the clipping behavior works correctly.
         """
         # Create a surface with a negative clipping rectangle
         surf = pygame.Surface((50, 50))
         surf.fill((0, 0, 0))  # Black background
         
         # Set a clipping region that starts at negative coordinates
-        # This is valid and common in graphics: clipping from (-10, -10) to (40, 40)
-        # which only affects pixels (0, 0) to (39, 39) on the surface
+        # Clipping from (-10, -10) with size (60, 60) is clamped to surface bounds (0, 0, 50, 50)
         clip_rect = pygame.Rect(-10, -10, 60, 60)
         surf.set_clip(clip_rect)
         
         # Place a red pixel at a valid position within the clipped region
-        # Physical position (5, 5) is valid, and within the negative-offset clip rect
         surf.set_at((5, 5), (255, 0, 0))
         
         # Flood fill from (5, 5) with green
-        # With the old type bug, negative clip coordinates would have corrupted
-        # the frontier array, causing this to fail or produce wrong results
         pygame.draw.flood_fill(surf, (0, 255, 0), (5, 5))
         
-        # Verify the fill worked correctly despite negative clip coordinates
+        # Verify the fill worked correctly with the clipped region
         self.assertEqual(surf.get_at((5, 5)), (0, 255, 0),
-                        "Flood fill should work with negative clipping rectangle coordinates")
+                        "Flood fill should work with clipped region")
         
         # Also verify that unfilled areas remain black
         self.assertEqual(surf.get_at((0, 0)), (0, 0, 0),
@@ -7565,40 +7561,43 @@ class DrawFloodFillTest(unittest.TestCase):
         surf2 = pygame.Surface((100, 100))
         surf2.fill((0, 0, 0))
         
-        # Clip region from (-50, -50) to (50, 50) - heavily negative offset
+        # Clip region from (-50, -50) to (50, 50) - clamped to surface bounds (0, 0, 50, 50)
         extreme_clip = pygame.Rect(-50, -50, 100, 100)
         surf2.set_clip(extreme_clip)
         
-        # Fill from corner with negative clip
+        # Fill from corner with clamped clip
         pygame.draw.flood_fill(surf2, (255, 0, 0), (0, 0))
         
-        # Should fill successfully
+        # Verify fill respects the clamped bounds
         self.assertEqual(surf2.get_at((0, 0)), (255, 0, 0),
-                        "Flood fill should handle extreme negative clip coordinates")
-        self.assertEqual(surf2.get_at((50, 50)), (255, 0, 0),
-                        "Fill should extend to expected boundary with negative clip")
+                        "Start point should be filled")
+        # Last included pixel within clipped region
+        self.assertEqual(surf2.get_at((49, 49)), (255, 0, 0),
+                        "Fill should extend to last included pixel (49, 49)")
+        # Exclusive boundary - outside clipped region
+        self.assertEqual(surf2.get_at((50, 50)), (0, 0, 0),
+                        "Pixel at boundary (50, 50) should remain unfilled")
 
     def test_flood_fill_neighborhood_correctness(self):
         """Test that flood_fill uses 4-connected (Von Neumann) neighborhood.
         
         Verifies that the Von Neumann neighborhood (4-connected, not 8-connected)
-        is correctly implemented for the flood fill algorithm.
-        
-        In 4-connected mode:
-        - Only orthogonal neighbors (up, down, left, right) are considered
-        - Diagonal neighbors are NOT connected
-        - Isolated diagonal pixels should NOT be filled
+        is correctly implemented for the flood fill algorithm. Diagonal pixels
+        should NOT be filled, only orthogonal neighbors.
         """
         surf = pygame.Surface((5, 5))
         surf.fill((0, 0, 0))
         
-        # Set up a pattern where we can verify 4-connectedness:
+        # Set up a pattern to verify 4-connectedness vs 8-connectedness:
         # X . X
         # . . .
         # X . X
         # 
-        # If we fill the center (.), in 4-connected mode
-        # only the center should be filled, NOT the diagonals
+        # In 4-connected mode: only the center and orthogonal neighbors are filled
+        # In 8-connected mode: the diagonals would also be filled
+        # 
+        # Setting diagonals to red and filling from center with green will verify
+        # that only orthogonal neighbors get filled (4-connected behavior)
         for x, y in [(0, 0), (2, 0), (0, 2), (2, 2)]:
             surf.set_at((x, y), (255, 0, 0))  # Diagonal red pixels
         
@@ -7610,6 +7609,7 @@ class DrawFloodFillTest(unittest.TestCase):
                         "Center should be filled")
         
         # Diagonal corners should still be red (not filled by 4-connected)
+        # This distinguishes 4-connected from 8-connected behavior
         for x, y in [(0, 0), (2, 0), (0, 2), (2, 2)]:
             self.assertEqual(surf.get_at((x, y)), (255, 0, 0),
                            f"Diagonal at ({x}, {y}) should NOT be filled by 4-connected")
@@ -7623,18 +7623,19 @@ class DrawFloodFillTest(unittest.TestCase):
         """Stress test flood_fill with large fills triggering buffer reallocation.
         
         Verifies that frontier buffer reallocation (which grows by 4x) correctly 
-        handles multiple sequential reallocations during a single flood fill, 
-        proper pointer management in error scenarios, and no memory leaks.
+        handles multiple sequential reallocations during a single flood fill.
+        Note: This test does not cover allocation failure cleanup or memory leak detection.
         """
         # Create a surface with a large contiguous fill area
         # This forces multiple buffer reallocations during flood fill
         surf = pygame.Surface((200, 200))
         surf.fill((0, 0, 0))
         
-        # Draw a small barrier but leave most area connected for filling
-        pygame.draw.line(surf, (255, 0, 0), (100, 0), (100, 50), 2)
+        # Draw a barrier that completely blocks the flood fill
+        # Extend it full height to prevent flow around the barrier
+        pygame.draw.line(surf, (255, 0, 0), (100, 0), (100, 199), 2)
         
-        # Flood fill from a corner - this should fill ~20,000 pixels
+        # Flood fill from a corner - this should fill ~10,000 pixels
         # and trigger multiple frontier buffer reallocations
         pygame.draw.flood_fill(surf, (0, 255, 0), (1, 1))
         
@@ -7643,6 +7644,7 @@ class DrawFloodFillTest(unittest.TestCase):
                         "Start point should be filled")
         self.assertEqual(surf.get_at((50, 50)), (0, 255, 0),
                         "Area before barrier should be filled")
+        # Verify barrier blocks the fill on the other side
         self.assertEqual(surf.get_at((150, 50)), (0, 0, 0),
                         "Area blocked by barrier should NOT be filled")
 
