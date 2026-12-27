@@ -1425,8 +1425,8 @@ swap(float *a, float *b)
 #define WORD_BITS (CHAR_BIT * sizeof(unsigned int))
 
 struct point2d {
-    Uint32 x;
-    Uint32 y;
+    int x;
+    int y;
 };
 
 static inline void
@@ -2606,8 +2606,8 @@ flood_fill_inner(SDL_Surface *surf, int x1, int y1, Uint32 new_color,
         next_frontier_size = 0;
 
         for (size_t i = 0; i < frontier_size; i++) {
-            unsigned int x = frontier[i].x;
-            unsigned int y = frontier[i].y;
+            int x = frontier[i].x;
+            int y = frontier[i].y;
 
             Uint32 current_color = 0;
 
@@ -2629,8 +2629,8 @@ flood_fill_inner(SDL_Surface *surf, int x1, int y1, Uint32 new_color,
             add_pixel_to_drawn_list(x, y, drawn_area);
 
             for (int n = 0; n < 4; n++) {
-                long nx = x + VN_X[n];
-                long ny = y + VN_Y[n];
+                int nx = x + VN_X[n];
+                int ny = y + VN_Y[n];
 
                 if (!(nx >= cliprect.x && nx < cliprect.x + cliprect.w &&
                       ny >= cliprect.y && ny < cliprect.y + cliprect.h)) {

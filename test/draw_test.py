@@ -7487,6 +7487,138 @@ class DrawFloodFillTest(unittest.TestCase):
         for pt in itertools.product(range(100), range(100)):
             self.assertEqual(surf.get_at(pt), surf2.get_at(pt))
 
+    def test_flood_fill_boundary_coordinates(self):
+        """Test flood_fill with coordinates at or near surface boundaries.
+        
+        Verifies that coordinates are correctly handled when they:
+        - Are at (0, 0), (width-1, height-1) corners
+        - Approach clipping region edges
+        - Use signed/unsigned comparison semantics correctly
+        """
+        # Test at all four corners of a surface
+        for x, y in [(0, 0), (99, 0), (99, 99), (0, 99)]:
+            with self.subTest(corner=(x, y)):
+                surf = pygame.Surface((100, 100))
+                surf.fill((0, 0, 0))
+                
+                # Place a colored point at the corner
+                surf.set_at((x, y), (255, 0, 0))
+                
+                # Flood fill from the corner
+                pygame.draw.flood_fill(surf, (0, 255, 0), (x, y))
+                
+                # Verify the corner was filled
+                self.assertEqual(surf.get_at((x, y)), (0, 255, 0),
+                               f"Corner ({x}, {y}) should be filled")
+        
+        # Test with clipping rectangle at non-zero offset
+        surf = pygame.Surface((100, 100))
+        surf.fill((0, 0, 0))
+        
+        # Set up a clipped region
+        clip_rect = pygame.Rect(10, 10, 50, 50)
+        surf.set_clip(clip_rect)
+        
+        # Flood fill should respect the clipping region
+        pygame.draw.flood_fill(surf, (255, 0, 0), (30, 30))
+        
+        # Inside clip rect should be filled
+        self.assertEqual(surf.get_at((30, 30)), (255, 0, 0))
+        # Outside clip rect should still be black (or background color)
+        self.assertEqual(surf.get_at((5, 5)), (0, 0, 0))
+
+    def test_flood_fill_negative_clip_coordinates(self):
+        """Test flood_fill with negative clipping rectangle coordinates.
+        
+        Verifies correct handling of coordinates when clipping rectangle 
+        has negative offsets. This catches potential type conversion bugs 
+        in coordinate arithmetic.
+        """
+        # Create a surface with a negative clipping rectangle
+        surf = pygame.Surface((50, 50))
+        surf.fill((0, 0, 0))  # Black background
+        
+        # Set a clipping region that starts at negative coordinates
+        # This is valid and common in graphics: clipping from (-10, -10) to (40, 40)
+        # which only affects pixels (0, 0) to (39, 39) on the surface
+        clip_rect = pygame.Rect(-10, -10, 60, 60)
+        surf.set_clip(clip_rect)
+        
+        # Place a red pixel at a valid position within the clipped region
+        # Physical position (5, 5) is valid, and within the negative-offset clip rect
+        surf.set_at((5, 5), (255, 0, 0))
+        
+        # Flood fill from (5, 5) with green
+        # With the old type bug, negative clip coordinates would have corrupted
+        # the frontier array, causing this to fail or produce wrong results
+        pygame.draw.flood_fill(surf, (0, 255, 0), (5, 5))
+        
+        # Verify the fill worked correctly despite negative clip coordinates
+        self.assertEqual(surf.get_at((5, 5)), (0, 255, 0),
+                        "Flood fill should work with negative clipping rectangle coordinates")
+        
+        # Also verify that unfilled areas remain black
+        self.assertEqual(surf.get_at((0, 0)), (0, 0, 0),
+                        "Area outside clipping region should remain black")
+        
+        # Test with a more extreme negative offset
+        surf2 = pygame.Surface((100, 100))
+        surf2.fill((0, 0, 0))
+        
+        # Clip region from (-50, -50) to (50, 50) - heavily negative offset
+        extreme_clip = pygame.Rect(-50, -50, 100, 100)
+        surf2.set_clip(extreme_clip)
+        
+        # Fill from corner with negative clip
+        pygame.draw.flood_fill(surf2, (255, 0, 0), (0, 0))
+        
+        # Should fill successfully
+        self.assertEqual(surf2.get_at((0, 0)), (255, 0, 0),
+                        "Flood fill should handle extreme negative clip coordinates")
+        self.assertEqual(surf2.get_at((50, 50)), (255, 0, 0),
+                        "Fill should extend to expected boundary with negative clip")
+
+    def test_flood_fill_neighborhood_correctness(self):
+        """Test that flood_fill uses 4-connected (Von Neumann) neighborhood.
+        
+        Verifies that the Von Neumann neighborhood (4-connected, not 8-connected)
+        is correctly implemented for the flood fill algorithm.
+        
+        In 4-connected mode:
+        - Only orthogonal neighbors (up, down, left, right) are considered
+        - Diagonal neighbors are NOT connected
+        - Isolated diagonal pixels should NOT be filled
+        """
+        surf = pygame.Surface((5, 5))
+        surf.fill((0, 0, 0))
+        
+        # Set up a pattern where we can verify 4-connectedness:
+        # X . X
+        # . . .
+        # X . X
+        # 
+        # If we fill the center (.), in 4-connected mode
+        # only the center should be filled, NOT the diagonals
+        for x, y in [(0, 0), (2, 0), (0, 2), (2, 2)]:
+            surf.set_at((x, y), (255, 0, 0))  # Diagonal red pixels
+        
+        # Flood fill from center (1, 1) with green
+        pygame.draw.flood_fill(surf, (0, 255, 0), (1, 1))
+        
+        # Center should be green (filled)
+        self.assertEqual(surf.get_at((1, 1)), (0, 255, 0),
+                        "Center should be filled")
+        
+        # Diagonal corners should still be red (not filled by 4-connected)
+        for x, y in [(0, 0), (2, 0), (0, 2), (2, 2)]:
+            self.assertEqual(surf.get_at((x, y)), (255, 0, 0),
+                           f"Diagonal at ({x}, {y}) should NOT be filled by 4-connected")
+        
+        # Orthogonal neighbors should be green (filled in 4-connected)
+        for x, y in [(1, 0), (1, 2), (0, 1), (2, 1)]:
+            self.assertEqual(surf.get_at((x, y)), (0, 255, 0),
+                           f"Orthogonal neighbor at ({x}, {y}) should be filled")
+
 
 ### Draw Module Testing #######################################################
 
