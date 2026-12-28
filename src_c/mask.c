@@ -1111,7 +1111,7 @@ bitmask_threshold(bitmask_t *m, SDL_Surface *surf, PG_PixelFormat *format,
                        value. This is useful for 8bit images that aren't
                        actually using the palette.
                     */
-                    if (abs_diff_uint32(the_color2, the_color) < tr) {
+                    if (abs_diff_uint32(the_color2, the_color) <= tr) {
                         /* this pixel is within the threshold of othersurface.
                          */
                         bitmask_setbit(m, x, y);
@@ -1119,15 +1119,15 @@ bitmask_threshold(bitmask_t *m, SDL_Surface *surf, PG_PixelFormat *format,
                 }
                 else if ((abs_diff_uint32(
                               (((the_color2 & rmask2) >> rshift2) << rloss2),
-                              (((the_color & rmask) >> rshift) << rloss)) <
+                              (((the_color & rmask) >> rshift) << rloss)) <=
                           tr) &&
                          (abs_diff_uint32(
                               (((the_color2 & gmask2) >> gshift2) << gloss2),
-                              (((the_color & gmask) >> gshift) << gloss)) <
+                              (((the_color & gmask) >> gshift) << gloss)) <=
                           tg) &&
                          (abs_diff_uint32(
                               (((the_color2 & bmask2) >> bshift2) << bloss2),
-                              (((the_color & bmask) >> bshift) << bloss)) <
+                              (((the_color & bmask) >> bshift) << bloss)) <=
                           tb)) {
                     /* this pixel is within the threshold of othersurface. */
                     bitmask_setbit(m, x, y);
@@ -1138,13 +1138,13 @@ bitmask_threshold(bitmask_t *m, SDL_Surface *surf, PG_PixelFormat *format,
                 */
             }
             else if ((abs_diff_uint32(
-                          (((the_color & rmask) >> rshift) << rloss), r) <
+                          (((the_color & rmask) >> rshift) << rloss), r) <=
                       tr) &&
                      (abs_diff_uint32(
-                          (((the_color & gmask) >> gshift) << gloss), g) <
+                          (((the_color & gmask) >> gshift) << gloss), g) <=
                       tg) &&
                      (abs_diff_uint32(
-                          (((the_color & bmask) >> bshift) << bloss), b) <
+                          (((the_color & bmask) >> bshift) << bloss), b) <=
                       tb)) {
                 /* this pixel is within the threshold of the color. */
                 bitmask_setbit(m, x, y);

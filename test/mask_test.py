@@ -6671,6 +6671,35 @@ class MaskModuleTest(unittest.TestCase):
                 rects = mask.get_bounding_rects()
                 self.assertEqual(rects, [])
 
+    def test_from_threshold__inclusive(self):
+        """Ensures a difference equal to the threshold is within the threshold."""
+        color = (100, 50, 200)
+        size = (4, 1)
+
+        for depth in (24, 32):
+            surf = pygame.Surface(size, 0, depth)
+            surf.set_at((0, 0), color)
+            surf.set_at((1, 0), (110, 40, 210))  # differs by 10 per channel
+            surf.set_at((2, 0), (111, 50, 200))  # differs by 11 in one channel
+            surf.set_at((3, 0), (100, 50, 189))  # differs by 11 in one channel
+            other = pygame.Surface(size, 0, depth)
+            other.fill(color)
+
+            for kwargs in ({}, {"othersurface": other}):
+                with self.subTest(depth=depth, othersurface=bool(kwargs)):
+                    # The default threshold only matches the exact color.
+                    mask = pygame.mask.from_threshold(surf, color, **kwargs)
+                    self.assertEqual(
+                        [mask.get_at((x, 0)) for x in range(4)], [1, 0, 0, 0]
+                    )
+
+                    mask = pygame.mask.from_threshold(
+                        surf, color, (10, 10, 10), **kwargs
+                    )
+                    self.assertEqual(
+                        [mask.get_at((x, 0)) for x in range(4)], [1, 1, 0, 0]
+                    )
+
     def test_buffer_interface(self):
         size = (1000, 100)
         pixels_set = ((0, 1), (100, 10), (173, 90))

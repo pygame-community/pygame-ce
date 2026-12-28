@@ -66,13 +66,6 @@ def from_threshold(
     that is **within** the ``threshold`` of the corresponding pixel in
     ``othersurface`` is **set** in the resulting mask.
 
-    .. note::
-        For 24-bit and 32-bit surfaces, a pixel is within the ``threshold`` only if
-        the difference in each of the red, green and blue channels is **less than**
-        the ``threshold`` value for that channel. The default ``threshold`` always
-        results in an empty mask, and a ``threshold`` of ``(1, 1, 1)`` matches an
-        exact RGB color. The alpha channel is not compared.
-
     :param Surface surface: the surface to create the mask from
     :param color: color used to check if the surface's pixels are within the
         given ``threshold`` range, this parameter is ignored if the optional
