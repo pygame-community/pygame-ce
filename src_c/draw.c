@@ -306,7 +306,7 @@ aalines(PyObject *self, PyObject *arg, PyObject *kwargs)
     float pts[4];
     float pts_prev[4];
     float x, y;
-    int l, t;
+    int l = 0, t = 0;
     int extra_px;
     int disable_endpoints;
     int steep_prev;
@@ -1062,7 +1062,7 @@ polygon(PyObject *self, PyObject *arg, PyObject *kwargs)
     SDL_Surface *surf = NULL;
     Uint32 color;
     int width = 0; /* Default width. */
-    int x, y, result, l, t;
+    int x, y, result, l = 0, t = 0;
     int drawn_area[4] = {INT_MAX, INT_MAX, INT_MIN,
                          INT_MIN}; /* Used to store bounding box values */
     Py_ssize_t loop, length;
