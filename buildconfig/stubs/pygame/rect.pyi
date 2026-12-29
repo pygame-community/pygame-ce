@@ -298,7 +298,11 @@ class _GenericRect(Collection[_N]):
     @overload
     def scale_by(self, x: float, y: float) -> Self: ...
     @overload
-    def scale_by(self, scale_by: Point | float) -> Self:
+    def scale_by(self, scale_by: Point | float) -> Self: ...
+    @overload
+    def scale_by(self, *, x: float) -> Self: ...
+    @overload
+    def scale_by(self, *, y: float) -> Self:
         """Scale the rectangle by given a multiplier.
 
         Returns a new rectangle with the size scaled by the given multipliers.
@@ -310,11 +314,17 @@ class _GenericRect(Collection[_N]):
         .. versionadded:: 2.3.1
 
         .. versionchanged:: 2.5.2 the argument ``scale_by`` can now be passed as a positional argument
+
+        .. versionchanged:: 3.0.0 ``x`` or ``y`` can be passed alone as a keyword to scale one axis. ``scale_by`` accepts a single number to scale both axes
         """
     @overload
     def scale_by_ip(self, x: float, y: float) -> None: ...
     @overload
-    def scale_by_ip(self, scale_by: Point | float) -> None:
+    def scale_by_ip(self, scale_by: Point | float) -> None: ...
+    @overload
+    def scale_by_ip(self, *, x: float) -> None: ...
+    @overload
+    def scale_by_ip(self, *, y: float) -> None:
         """Grow or shrink the rectangle size, in place.
 
         Same as the ``Rect.scale_by()`` method, but operates in place.
@@ -322,6 +332,8 @@ class _GenericRect(Collection[_N]):
         .. versionadded:: 2.3.1
 
         .. versionchanged:: 2.5.2 the argument ``scale_by`` can now be passed as a positional argument
+
+        .. versionchanged:: 3.0.0 ``x`` or ``y`` can be passed alone as a keyword to scale one axis. ``scale_by`` accepts a single number to scale both axes
         """
     @overload
     def update(self, rect: RectLike, /) -> None: ...

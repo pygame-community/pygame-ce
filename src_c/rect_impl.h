@@ -1091,47 +1091,67 @@ RectExport_inflateIp(RectObject *self, PyObject *const *args, Py_ssize_t nargs)
 static PyObject *
 RectExport_scalebyIp(RectObject *self, PyObject *args, PyObject *kwargs)
 {
-    float factor_x, factor_y = 0;
+    float factor_x = 0, factor_y = 0;
     PyObject *scale_by =
         kwargs ? PyDict_GetItemString(kwargs, "scale_by") : NULL;
     if (scale_by) {
-        if (PyDict_Size(kwargs) > 1) {
+        if (PyDict_Size(kwargs) > 1 || PyTuple_GET_SIZE(args) > 0) {
             return RAISE(PyExc_TypeError,
                          "The 'scale_by' keyword cannot be combined with "
                          "other arguments.");
         }
         if (!pg_TwoFloatsFromObj(scale_by, &factor_x, &factor_y)) {
-            return RAISE(PyExc_TypeError,
-                         "The 'scale_by' argument must be a number pair");
+            if (!pg_FloatFromObj(scale_by, &factor_x)) {
+                return RAISE(PyExc_TypeError,
+                             "The 'scale_by' argument must be a number or "
+                             "number pair");
+            }
+            factor_y = factor_x;
         }
     }
     else {
         static char *keywords[] = {"x", "y", NULL};
-        PyObject *arg_x, *arg_y = NULL;
-        if (!PyArg_ParseTupleAndKeywords(args, kwargs, "O|O", keywords, &arg_x,
+        PyObject *arg_x = NULL, *arg_y = NULL;
+        if (!PyArg_ParseTupleAndKeywords(args, kwargs, "|OO", keywords, &arg_x,
                                          &arg_y)) {
             return NULL;
         }
-        if (!pg_TwoFloatsFromObj(arg_x, &factor_x, &factor_y)) {
-            /* Not a sequence, so try handling int separately */
-            if (!pg_FloatFromObj(arg_x, &factor_x)) {
+        if (!arg_x && !arg_y) {
+            return RAISE(PyExc_TypeError,
+                         "Function takes at least 1 argument (0 given)");
+        }
+        if (arg_x && pg_TwoFloatsFromObj(arg_x, &factor_x, &factor_y)) {
+            if (arg_y) {
+                return RAISE(
+                    PyExc_TypeError,
+                    "Cannot pass argument 'y' after passing a sequence scale");
+            }
+        }
+        else {
+            if (arg_x && !pg_FloatFromObj(arg_x, &factor_x)) {
                 return RAISE(PyExc_TypeError, "Argument 'x' must be a number");
             }
             if (arg_y && !pg_FloatFromObj(arg_y, &factor_y)) {
                 return RAISE(PyExc_TypeError, "Argument 'y' must be a number");
             }
-        }
-        else if (arg_y) {
-            return RAISE(
-                PyExc_TypeError,
-                "Cannot pass argument 'y' after passing a sequence scale");
+            if (arg_x && !arg_y) {
+                /* A single positional number scales both axes; x= alone
+                 * scales only x. */
+                if (PyTuple_GET_SIZE(args) > 0) {
+                    factor_y = factor_x;
+                }
+                else {
+                    factor_y = 1.0f;
+                }
+            }
+            else if (!arg_x && arg_y) {
+                factor_x = 1.0f;
+            }
         }
     }
 
     factor_x = factor_x < 0 ? -factor_x : factor_x;
     factor_y = factor_y < 0 ? -factor_y : factor_y;
-
-    factor_y = (factor_y > 0) ? factor_y : factor_x;
 
     self->r.x = (RectImport_primitiveType)(self->r.x + (self->r.w / 2) -
                                            (self->r.w * factor_x / 2));
