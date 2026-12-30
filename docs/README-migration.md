@@ -40,3 +40,8 @@ The legacy `"MMX"` and `"SSE"` backends for `transform.smoothscale` have
 been removed. `"GENERIC"`, `"SSE2"`, and `"NEON"` remain. No code changes
 will be needed unless `transform.set_smoothscale_backend` is called with
 one of the removed backends.
+
+## `PixelArray`
+
+### Indexing (`__getitem__` and `__setitem__`)
+Indexing now raises `TypeError` when given indices of an invalid type.
