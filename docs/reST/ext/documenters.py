@@ -97,6 +97,15 @@ class AutopgDocumenter(autoapi.documenters.AutoapiDocumenter):
         return ""
 
     def get_doc(self, encoding=None, ignore=1):
+        if self.env.docname == "ref/rect" and self.object.short_name == "Rect":
+            print("DEBUG_RECT Rect:", type(self.object).__name__, "id=", self.object.id, "qual_name=", getattr(self.object, "qual_name", None))
+            print("DEBUG_RECT imported=", getattr(self.object, "imported", None), "bases=", getattr(self.object, "bases", None))
+            print("DEBUG_RECT doc_len=", len(self.object.docstring or ""), "children=", [c.short_name for c in getattr(self.object, "children", ())])
+            print("DEBUG_RECT keys=", sorted(k for k in self.env.autoapi_all_objects if k.endswith(("Rect", "_GenericRect"))))
+            for k in ("pygame.rect._GenericRect", "pygame.rect.Rect", "pygame.Rect"):
+                o = self.env.autoapi_all_objects.get(k)
+                if o is not None:
+                    print("DEBUG_RECT map", k, type(o).__name__, "doc_len=", len(o.docstring or ""), "children=", len(getattr(o, "children", ())), "bases=", getattr(o, "bases", None))
         return [get_doc(self.env, self.object).splitlines()]
 
     def add_directive_header(self, sig: str) -> None:
@@ -107,6 +116,16 @@ class AutopgDocumenter(autoapi.documenters.AutoapiDocumenter):
 
     def get_object_members(self, want_all):
         members_check_module, members = super().get_object_members(want_all)
+        if self.env.docname == "ref/rect" and self.object.short_name == "Rect":
+            raw = list(members)
+            print(
+                "DEBUG_RECT super members:",
+                [
+                    (m.object.id, getattr(m.object, "imported", None), len(get_doc(self.env, m.object)))
+                    for m in raw
+                ],
+            )
+            members = raw
         members = (
             member
             for member in members
