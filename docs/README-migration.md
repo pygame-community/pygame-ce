@@ -40,3 +40,22 @@ The legacy `"MMX"` and `"SSE"` backends for `transform.smoothscale` have
 been removed. `"GENERIC"`, `"SSE2"`, and `"NEON"` remain. No code changes
 will be needed unless `transform.set_smoothscale_backend` is called with
 one of the removed backends.
+
+## `Surface`
+
+### Constructor exceptions
+`pygame.Surface()` now raises `TypeError` instead of `ValueError` when an
+argument has the wrong type:
+
+- `size` that is not a sequence of two items, or has an item that cannot be
+  converted to an integer (e.g. a string)
+- a `Surface` passed as `depth` together with `masks`
+- a `depth` that cannot be converted to an integer (e.g. a string), when
+  `masks` is given. Numbers such as `32.0` are still accepted.
+- `masks` that is not a sequence, or is a sequence that does not have exactly
+  four items
+
+Code that catches `ValueError` around these calls should catch `TypeError`
+(or both) instead. Invalid values of the right type still raise `ValueError`:
+for example an unsupported bit depth, an integer `size` or `depth` too large
+to convert, or an invalid item inside a four-item `masks` sequence.
