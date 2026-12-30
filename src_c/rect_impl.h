@@ -1092,6 +1092,7 @@ static PyObject *
 RectExport_scalebyIp(RectObject *self, PyObject *args, PyObject *kwargs)
 {
     float factor_x = 0, factor_y = 0;
+    int skip_x = 0, skip_y = 0;
     PyObject *scale_by =
         kwargs ? PyDict_GetItemString(kwargs, "scale_by") : NULL;
     if (scale_by) {
@@ -1141,11 +1142,11 @@ RectExport_scalebyIp(RectObject *self, PyObject *args, PyObject *kwargs)
                     factor_y = factor_x;
                 }
                 else {
-                    factor_y = 1.0f;
+                    skip_y = 1;
                 }
             }
             else if (!arg_x && arg_y) {
-                factor_x = 1.0f;
+                skip_x = 1;
             }
         }
     }
@@ -1153,12 +1154,18 @@ RectExport_scalebyIp(RectObject *self, PyObject *args, PyObject *kwargs)
     factor_x = factor_x < 0 ? -factor_x : factor_x;
     factor_y = factor_y < 0 ? -factor_y : factor_y;
 
-    self->r.x = (RectImport_primitiveType)(self->r.x + (self->r.w / 2) -
-                                           (self->r.w * factor_x / 2));
-    self->r.y = (RectImport_primitiveType)(self->r.y + (self->r.h / 2) -
-                                           (self->r.h * factor_y / 2));
-    self->r.w = (RectImport_primitiveType)(self->r.w * factor_x);
-    self->r.h = (RectImport_primitiveType)(self->r.h * factor_y);
+    /* Leave an omitted axis untouched: recalculating it with a factor of 1
+     * can still move an integer rectangle because of truncation. */
+    if (!skip_x) {
+        self->r.x = (RectImport_primitiveType)(self->r.x + (self->r.w / 2) -
+                                               (self->r.w * factor_x / 2));
+        self->r.w = (RectImport_primitiveType)(self->r.w * factor_x);
+    }
+    if (!skip_y) {
+        self->r.y = (RectImport_primitiveType)(self->r.y + (self->r.h / 2) -
+                                               (self->r.h * factor_y / 2));
+        self->r.h = (RectImport_primitiveType)(self->r.h * factor_y);
+    }
     Py_RETURN_NONE;
 }
 
@@ -1169,6 +1176,7 @@ RectExport_scaleby(RectObject *self, PyObject *args, PyObject *kwargs)
         Py_TYPE(self), self->r.x, self->r.y, self->r.w, self->r.h);
     PyObject *tmp = RectExport_scalebyIp(returnRect, args, kwargs);
     if (!tmp) {
+        Py_DECREF(returnRect);
         return NULL;
     }
     Py_DECREF(tmp);

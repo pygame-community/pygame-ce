@@ -1239,6 +1239,45 @@ class RectTypeTest(unittest.TestCase):
         with self.assertRaises(TypeError):
             r.scale_by_ip("a", "b", "c", "d", scale_by=(1, 1))
 
+    def test_scale_by__single_axis_preserves_untouched_axis(self):
+        """Scaling one axis leaves the other axis completely unchanged."""
+        r = Rect(2, 4, 6, 9)
+        self.assertEqual(r.scale_by(x=2), Rect(-1, 4, 12, 9))
+        r.scale_by_ip(x=2)
+        self.assertEqual(r, Rect(-1, 4, 12, 9))
+
+        r = Rect(2, 4, 7, 8)
+        self.assertEqual(r.scale_by(y=2), Rect(2, 0, 7, 16))
+        r.scale_by_ip(y=2)
+        self.assertEqual(r, Rect(2, 0, 7, 16))
+
+        r = Rect(2, 4, 7, 9)
+        for factor in (0, -2, 1, 0.5):
+            x_only = r.scale_by(x=factor)
+            y_only = r.scale_by(y=factor)
+            self.assertEqual((x_only.y, x_only.h), (r.y, r.h))
+            self.assertEqual((y_only.x, y_only.w), (r.x, r.w))
+
+    def test_scale_by__invalid_arguments_release_copy(self):
+        destroyed = []
+
+        class TrackedRect(Rect):
+            def __del__(self):
+                destroyed.append(True)
+
+        for args, kwargs in (
+            ((1,), {"scale_by": (1, 1)}),
+            ((), {"x": "invalid"}),
+            ((), {}),
+        ):
+            with self.subTest(args=args, kwargs=kwargs):
+                r = TrackedRect(2, 4, 6, 9)
+                destroyed.clear()
+                with self.assertRaises(TypeError):
+                    r.scale_by(*args, **kwargs)
+                self.assertEqual(len(destroyed), 1)
+                self.assertEqual(tuple(r), (2, 4, 6, 9))
+
     def test_scale_by_ip__kwarg_exceptions(self):
         """The scale method scales around the center of the rectangle using
         keyword argument 'scale_by'. Tests for incorrect keyword args"""
