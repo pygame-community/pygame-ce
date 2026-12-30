@@ -138,6 +138,14 @@ jobs:
         name: pygame-coverage-${{ matrix.os }}-${{ matrix.python }}
         path: ./out
 
+    - name: Dump generated rect_doc.h and env
+      if: failure()
+      run: |
+        cat src_c/doc/rect_doc.h
+        git status
+        git rev-parse HEAD
+        python -m pip freeze
+
   # Run cppcheck static analysis on src_c changes
   run-cppcheck:
     runs-on: ubuntu-24.04
