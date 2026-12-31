@@ -1547,6 +1547,19 @@ class Vector2TypeTest(unittest.TestCase):
         self.assertAlmostEqual(v.length(), 5)
         self.assertAlmostEqual(v.angle, -170)
 
+    def test_angle_setters_huge_angle(self):
+        """The result must not depend on the starting direction."""
+        for name, turn in (("angle", 360), ("angle_rad", 2 * math.pi)):
+            for angle in (1e15, -1e15, 1e20):
+                expected = Vector2(5, 0)
+                setattr(expected, name, math.fmod(angle, turn))
+                for start in ((5, 0), (0, 5), (3, -4), (-4, -3)):
+                    with self.subTest(name=name, angle=angle, start=start):
+                        v = Vector2(start)
+                        setattr(v, name, angle)
+                        self.assertAlmostEqual(v.x, expected.x)
+                        self.assertAlmostEqual(v.y, expected.y)
+
     def test_angle_setters_zero_vector(self):
         for name in ("angle", "angle_rad"):
             with self.subTest(name=name):

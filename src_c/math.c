@@ -2553,7 +2553,8 @@ static int
 _vector2_set_angle_helper(pgVector *self, double angle_rad)
 {
     double tmp[2];
-    double delta = angle_rad - atan2(self->coords[1], self->coords[0]);
+    double delta =
+        fmod(angle_rad, TWO_PI) - atan2(self->coords[1], self->coords[0]);
 
     /* Checks to see if vector is of length zero. In this case the rotation
      * does not do anything. */
@@ -2582,7 +2583,7 @@ vector2_set_angle(pgVector *self, PyObject *value, void *closure)
     if (angle == -1.0 && PyErr_Occurred()) {
         return -1;
     }
-    return _vector2_set_angle_helper(self, DEG2RAD(angle));
+    return _vector2_set_angle_helper(self, DEG2RAD(fmod(angle, 360.0)));
 }
 
 static int
