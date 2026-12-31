@@ -17,7 +17,12 @@ def run():
         if argument == 'full_generation':
             full_generation_flag = True
     try:
-        subprocess_args = [sys.executable, '-m', 'sphinx',
+        # Debug builds of Python ignore frozen modules by default, which stops
+        # astroid from resolving collections.abc on Python 3.13+, so Rect loses
+        # its inherited docs. Remove once this is fixed in the astroid we use:
+        # https://github.com/pylint-dev/astroid/issues/3635
+        subprocess_args = [sys.executable, '-X', 'frozen_modules=on',
+                           '-m', 'sphinx',
                            '-b', 'html',
                            '-d', rst_doctree_dir,
                            '-D', f'headers_dest={c_header_dir}',
