@@ -965,6 +965,50 @@ class ChannelTypeTest(unittest.TestCase):
         self.assertRaises(ValueError, lambda: ch.set_source_location(0, 256.0))
         self.assertRaises(TypeError, lambda: ch.set_source_location("", 6.25))
 
+    @unittest.skipIf(IS_PYPY, "sys.getrefcount is CPython-only")
+    def test_play_replaces_queued_sound_safely(self):
+        """Calling play() on a channel whose currently playing Sound is only
+        referenced by that channel must not free a Sound that is queued behind
+        it. Regression test for a reentrancy bug in the channel-finished
+        callback: freeing the old chunk during the callback fired the callback
+        again with the queue slot still populated, double-decref'ing the queued
+        Sound."""
+        try:
+            import numpy
+        except ImportError:
+            self.skipTest("requires numpy")
+
+        freq, _, channels = mixer.get_init()
+        shape = (freq, channels) if channels > 1 else (freq,)
+
+        def make_sound():
+            return mixer.Sound(buffer=numpy.full(shape, 500, numpy.int16).tobytes())
+
+        ch = mixer.Channel(0)
+        queued = make_sound()
+        replacement = make_sound()
+
+        # The playing Sound is only held by the channel. When play() replaces
+        # it, releasing its last reference inside the finished callback must
+        # not disturb the queued Sound.
+        ch.play(make_sound())
+        ch.queue(queued)
+        before = sys.getrefcount(queued)
+        ch.play(replacement)
+
+        # play() drops the channel's reference to `queued` (the queue slot
+        # is promoted into the sound slot inside the finished callback,
+        # then that slot is replaced by `replacement`), and nothing else.
+        # Before the fix the finished callback re-entered itself through
+        # Mix_FreeChunk and decremented `queued` through both slots,
+        # freeing it while user code still held it. Compare against a
+        # captured baseline rather than a hard-coded count because
+        # CPython 3.14 can borrow references for locals, which shifts the
+        # absolute number sys.getrefcount reports.
+        self.assertEqual(sys.getrefcount(queued), before - 1)
+        self.assertEqual(queued.get_length(), 1.0)
+        ch.stop()
+
     def test_id_getter(self):
         ch1 = mixer.Channel(1)
         ch2 = mixer.Channel(2)
