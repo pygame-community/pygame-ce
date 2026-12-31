@@ -288,7 +288,6 @@ class KscanConstantsTests(unittest.TestCase):
         "LANG8",
         "LANG9",
         "NONUSBACKSLASH",
-        "NONUSHASH",
     )
 
     # Create a sequence of all the KSCAN_* constant names.

@@ -40,3 +40,8 @@ The legacy `"MMX"` and `"SSE"` backends for `transform.smoothscale` have
 been removed. `"GENERIC"`, `"SSE2"`, and `"NEON"` remain. No code changes
 will be needed unless `transform.set_smoothscale_backend` is called with
 one of the removed backends.
+
+## Constants
+
+### `KSCAN_NONUSHASH`
+Removed, because SDL3 deprecates the underlying scancode. SDL reports this key as `KSCAN_BACKSLASH` instead.
