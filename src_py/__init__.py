@@ -105,10 +105,10 @@ class MissingModule:
             print(message)
 
 
-# This is a special loader for WebAssembly platform
-# where pygame is in fact statically linked
+# This is a special loader for platforms (WebAssembly and iOS) where all of
+# pygame's C modules are linked into a single extension module (pygame.base),
 # mixing single phase (C) and multiphase modules (cython)
-if sys.platform in ("wasi", "emscripten"):
+if sys.platform in ("wasi", "emscripten", "ios"):
     try:
         import pygame.base as pygame_static
     except ModuleNotFoundError:

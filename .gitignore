@@ -1,6 +1,7 @@
 # pygame-ce build process
 *.pyc
 /.mesonpy-*
+/.downloads
 
 # Windows prebuilt external libraries
 /prebuilt-x??
@@ -43,7 +44,9 @@ envdev*
 .virtualenv*
 *venv*
 anenv
+build
 dist
+wheelhouse
 .vagrant
 *.egg-info/
 *.so

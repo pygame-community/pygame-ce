@@ -205,6 +205,27 @@ def initsysfonts_darwin():
     return fonts
 
 
+def initsysfonts_mobile():
+    """Read the fonts on iOS and Android.
+
+    Apps can't run fc-list on these platforms, so the system font directories
+    are scanned instead.
+    """
+    if sys.platform == "ios":
+        root = "/System/Library/Fonts"
+    else:
+        root = "/system/fonts"
+
+    fonts = {}
+    for dirpath, _, files in os.walk(root):
+        for file in files:
+            name, extension = splitext(file)
+            if extension.lower() in OpenType_extensions:
+                _parse_font_entry_darwin(name, join(dirpath, file), fonts)
+
+    return fonts
+
+
 # read the fonts on unix
 def initsysfonts_unix(path="fc-list"):
     """use the fc-list from fontconfig to get a list of fonts"""
@@ -296,6 +317,7 @@ def create_aliases():
             "consolas",
             "dejavusansmono",
             "liberationmono",
+            "droidsansmono",
         ),
         (
             "sans",
@@ -314,6 +336,8 @@ def create_aliases():
             "ubuntu",
             "dejavusans",
             "liberationsans",
+            "roboto",
+            "droidsans",
         ),
         (
             "serif",
@@ -330,6 +354,7 @@ def create_aliases():
             "constantia",
             "dejavuserif",
             "liberationserif",
+            "notoserif",
         ),
         ("wingdings", "wingbats"),
         ("comicsansms", "comicsans"),
@@ -362,6 +387,8 @@ def initsysfonts():
         fonts = initsysfonts_win32()
     elif sys.platform == "darwin":
         fonts = initsysfonts_darwin()
+    elif sys.platform in ("ios", "android"):
+        fonts = initsysfonts_mobile()
     else:
         fonts = initsysfonts_unix()
 

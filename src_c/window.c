@@ -14,7 +14,9 @@
 
 static int is_window_mod_init = 0;
 
-#if !defined(__APPLE__)
+// The mac icon is only installed on macOS, not iOS. (TargetConditionals.h is
+// included by SDL's headers on Apple platforms.)
+#if !defined(__APPLE__) || (defined(TARGET_OS_IPHONE) && TARGET_OS_IPHONE)
 static char *icon_defaultname = "pygame_icon.bmp";
 static int icon_colorkey = 0;
 #else

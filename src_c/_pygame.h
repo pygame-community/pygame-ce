@@ -756,6 +756,55 @@ typedef enum {
  */
 #include "include/_pygame.h"
 
+#if defined(__ANDROID__) && !SDL_VERSION_ATLEAST(3, 0, 0)
+#include <stdio.h>
+#include <sys/stat.h>
+/* On Android, SDL_RWFromFile falls back to reading files from the APK's
+ * assets, through JNI. That needs SDL's Java side (SDLActivity), and crashes
+ * when pygame is used in an app without it. So open regular files with stdio,
+ * and only use SDL_RWFromFile (for APK assets) when SDL's Java side has been
+ * initialized. */
+static inline SDL_RWops *
+pg_RWFromFile(const char *file, const char *mode)
+{
+    FILE *fp = fopen(file, mode);
+    if (fp) {
+        struct stat st;
+        if (fstat(fileno(fp), &st) == 0 &&
+            (S_ISREG(st.st_mode) || S_ISFIFO(st.st_mode))) {
+            return SDL_RWFromFP(fp, SDL_TRUE);
+        }
+        fclose(fp);
+        SDL_SetError("%s is not a regular file or pipe", file);
+        return NULL;
+    }
+    if (SDL_AndroidGetJNIEnv()) {
+        return SDL_RWFromFile(file, mode);
+    }
+    SDL_SetError("Couldn't open %s", file);
+    return NULL;
+}
+#else
+#define pg_RWFromFile SDL_RWFromFile
+#endif
+
+/* On Android, some SDL subsystems (audio, joystick, game controller, and the
+ * power, locale and pref path functions) call into SDL's Java code
+ * (SDLActivity). If the app doesn't include it (SDL was loaded by Python, not
+ * by SDLActivity), SDL has no JavaVM, and those calls crash the process.
+ * Use this to raise an error instead. */
+#if defined(__ANDROID__) && !SDL_VERSION_ATLEAST(3, 0, 0)
+#define PG_ANDROID_JNI_CHECK(rvalue)                                        \
+    if (!SDL_AndroidGetJNIEnv()) {                                          \
+        PyErr_SetString(pgExc_SDLError,                                     \
+                        "This feature needs SDL's Java code (SDLActivity) " \
+                        "on Android, which this app doesn't include");      \
+        return rvalue;                                                      \
+    }
+#else
+#define PG_ANDROID_JNI_CHECK(rvalue)
+#endif
+
 /* Slot counts.
  * Remember to keep these constants up to date.
  */

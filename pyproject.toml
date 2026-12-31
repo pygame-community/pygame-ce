@@ -57,7 +57,6 @@ pygame_ce = 'pygame.__briefcase.pygame_ce:PygameCEGuiBootstrap'
 requires = [
   "meson-python<=0.22.1",
   "meson<=1.12.1",
-  "ninja<=1.13.2",
   "cython<=3.3.0",
   "sphinx<=8.2.3",
   "astroid<4.0.0",
@@ -114,6 +113,33 @@ embuilder --pic --force build \
   'sdl2_image:formats=bmp,gif,jpg,lbm,pcx,png,pnm,qoi,svg,tga,xcf,xpm,xv'
 """
 test-command = ""  # TODO: figure out how to test
+
+# On iOS and Android, the native dependencies are cross-compiled for each
+# target by buildconfig/deps/mobile/build_{ios,android}_deps.sh (using the
+# same per-library scripts as the desktop builds), and found by meson with
+# pkg-config. On iOS all of pygame is linked into a single extension module
+# (as on emscripten). The tests are run in the CPython testbed app with SDL's
+# dummy video and disk audio drivers, by buildconfig/mobile_test.py.
+[tool.cibuildwheel.ios]
+build-frontend = "build"  # uv doesn't support iOS
+# The dependency build needs the build machine's pkgconf and unxz.
+xbuild-tools = ["cmake", "pkgconf", "unxz"]
+before-build = "bash buildconfig/deps/mobile/build_ios_deps.sh"
+# In a cross build, meson only finds pkg-config through PKG_CONFIG.
+environment = { PKG_CONFIG = "pkgconf", PKG_CONFIG_PATH = "$(pwd)/build/deps/current/prefix/lib/pkgconfig", PKG_CONFIG_LIBDIR = "$(pwd)/build/deps/current/prefix/lib/pkgconfig" }
+config-settings = { setup-args = ["-Derror_on_warns=true", "-Derror_docs_missing=true", "-Dmidi=disabled"] }
+test-sources = ["buildconfig/mobile_test.py"]
+test-requires = []
+test-command = "python -m buildconfig.mobile_test"
+
+[tool.cibuildwheel.android]
+build-frontend = "build"
+before-build = "bash buildconfig/deps/mobile/build_android_deps.sh"
+environment = { PKG_CONFIG_PATH = "$(pwd)/build/deps/current/prefix/lib/pkgconfig", PKG_CONFIG_LIBDIR = "$(pwd)/build/deps/current/prefix/lib/pkgconfig", AUDITWHEEL_LD_LIBRARY_PATH = "$(pwd)/build/deps/current/prefix/lib" }
+config-settings = { setup-args = ["-Derror_on_warns=true", "-Derror_docs_missing=true", "-Dmidi=disabled"] }
+test-sources = ["buildconfig/mobile_test.py"]
+test-requires = []
+test-command = "python -m buildconfig.mobile_test"
 
 # cibuildwheel 4.0 now uses delvewheel to try to fix up Windows wheels with DLLs, which fails
 # out of the box with our CI. And do we really want something messing with our DLLs?

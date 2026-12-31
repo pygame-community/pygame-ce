@@ -2149,6 +2149,13 @@ MODINIT_DEFINE(base)
         goto error;
     }
 
+#if defined(__IPHONEOS__) || defined(__ANDROID__)
+    /* On iOS and Android, SDL expects the app to be started through SDL's
+     * own entry point (SDL_main), which isn't the case when SDL is loaded by
+     * a Python interpreter embedded in an app. Tell SDL the app is ready. */
+    SDL_SetMainReady();
+#endif
+
 #if defined(BUILD_STATIC)
     load_submodule("pygame", module, "base");
 #endif
@@ -2478,6 +2485,12 @@ PyInit_video(void);
 
 #endif
 
+PyMODINIT_FUNC
+PyInit_controller(void);
+
+PyMODINIT_FUNC
+PyInit_touch(void);
+
 // pygame_static module
 
 PyObject *
@@ -2502,6 +2515,14 @@ load_submodule(const char *parent, PyObject *mod, const char *alias)
             puts(fqn);
         }
         else {
+            /* The import system isn't used to create these modules, so
+             * register single-phase modules with the interpreter here, so
+             * that PyState_FindModule() works for them. */
+            PyModuleDef *def = PyModule_GetDef(mod);
+            if (def && !def->m_slots && PyState_AddModule(mod, def) < 0) {
+                PyErr_Print();
+                PyErr_Clear();
+            }
             PyDict_SetItemString(modules, fqn, mod);
             PyDict_SetItemString(PyModule_GetDict(mod), "__name__",
                                  PyUnicode_FromString(fqn));
@@ -2557,6 +2578,10 @@ mod_pygame_import_cython(PyObject *self, PyObject *spec)
     load_submodule_mphase("pygame._sdl2", PyInit_audio(), spec, "audio");
     load_submodule_mphase("pygame._sdl2", PyInit_video(), spec, "video");
 #endif
+    // _sdl2/controller.c and _sdl2/touch.c are included below; they are
+    // single phase modules.
+    load_submodule("pygame._sdl2", PyInit_controller(), "controller");
+    load_submodule("pygame._sdl2", PyInit_touch(), "touch");
 
     Py_RETURN_NONE;
 }

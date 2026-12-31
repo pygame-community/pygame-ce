@@ -25,6 +25,7 @@ static pgControllerObject *_first_controller = NULL;
 static PyObject *
 controller_module_init(PyObject *module, PyObject *_null)
 {
+    PG_ANDROID_JNI_CHECK(NULL);
     if (!SDL_WasInit(SDL_INIT_GAMECONTROLLER)) {
         if (!PG_InitSubSystem(SDL_INIT_GAMECONTROLLER)) {
             return RAISE(pgExc_SDLError, SDL_GetError());
