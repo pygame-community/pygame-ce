@@ -30,7 +30,7 @@ The `mobile/` directory has `build_ios_deps.sh` and `build_android_deps.sh`, whi
 
 The base scripts check `PG_MOBILE_OS` (`ios` or `android`) for mobile-specific options. The check must come before any `$OSTYPE` checks, because `$OSTYPE` describes the build machine, not the target.
 
-Libraries are installed into `build/deps/<os>_<arch>/prefix`, and source archives are cached in `.downloads/` at the root of the repository. The build machine must provide `cmake`, `pkgconf` and `unxz` (all three are available from Homebrew). The scripts also use `sha512sum`, which ships with macOS 14 and later; on older macOS, install it with `brew install coreutils`.
+Libraries are installed into `build/deps/<os>_<arch>/prefix`, and source archives are cached in `.downloads/` at the root of the repository. The build machine must provide `cmake`, `pkgconf` and `unxz` (all three are available from Homebrew). The scripts also use `sha512sum`, which ships with macOS 15 and later; on older macOS, install it with `brew install coreutils`.
 
 If there needs to be separate configure options between linux, mac and windows
 then something like the following can be used.
