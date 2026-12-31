@@ -477,25 +477,35 @@
 
    .. attribute:: angle
 
-      | :sl:`Gives the angle of the vector in degrees, relative to the X-axis, normalized to the interval [-180, 180].`
+      | :sl:`Gets or sets the angle of the vector in degrees, relative to the X-axis, normalized to the interval [-180, 180].`
 
-      Read-only attribute representing the angle of the vector in degrees relative to the X-axis. This angle is normalized to
+      Attribute representing the angle of the vector in degrees relative to the X-axis. This angle is normalized to
       the interval [-180, 180].
 
       Usage: Accessing `angle` provides the current angle of the vector in degrees within the predefined range of [-180, 180].
 
+      Setting `angle` rotates the vector in place so that it points in the given direction. The length of the vector does not
+      change. The new value can be any angle in degrees, and is not limited to the interval [-180, 180]. A vector of length zero has
+      no direction, so setting its angle has no effect.
+
       .. versionadded:: 2.5.5
+      .. versionchanged:: 3.0.0 The attribute can be set.
 
    .. attribute:: angle_rad
 
-      | :sl:`Gives the angle of the vector in radians, relative to the X-axis, normalized to the interval [-π, π].`
+      | :sl:`Gets or sets the angle of the vector in radians, relative to the X-axis, normalized to the interval [-π, π].`
 
-      Read-only attribute representing the angle of the vector in radians relative to the X-axis. This value is equivalent
+      Attribute representing the angle of the vector in radians relative to the X-axis. This value is equivalent
       to the `angle` attribute converted to radians and is normalized to the interval [-π, π].
 
       Usage: Accessing `angle_rad` provides the current angle of the vector in radians within the predefined range of [-π, π].
 
+      Setting `angle_rad` rotates the vector in place so that it points in the given direction. The length of the vector does not
+      change. The new value can be any angle in radians, and is not limited to the interval [-π, π]. A vector of length zero has
+      no direction, so setting its angle has no effect.
+
       .. versionadded:: 2.5.5
+      .. versionchanged:: 3.0.0 The attribute can be set.
 
    .. ## pygame.math.Vector2 ##
 
