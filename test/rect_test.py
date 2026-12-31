@@ -1,4 +1,5 @@
 import math
+import platform
 import unittest
 from collections.abc import Collection, Sequence
 
@@ -1258,6 +1259,10 @@ class RectTypeTest(unittest.TestCase):
             self.assertEqual((x_only.y, x_only.h), (r.y, r.h))
             self.assertEqual((y_only.x, y_only.w), (r.x, r.w))
 
+    @unittest.skipIf(
+        platform.python_implementation() == "PyPy",
+        "PyPy does not finalize the copied rectangle immediately",
+    )
     def test_scale_by__invalid_arguments_release_copy(self):
         destroyed = []
 
