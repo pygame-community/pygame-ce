@@ -578,10 +578,6 @@ MODINIT_DEFINE(constants)
     DEC_CONSTSC(LANG8);
     DEC_CONSTSC(LANG9);
     DEC_CONSTSC(NONUSBACKSLASH);
-    /* SDL3 deprecates SDL_SCANCODE_NONUSHASH (SDL never generates it), so
-     * referencing it raises a deprecation warning. Keep the constant for
-     * compatibility, using its fixed value (50 in both SDL2 and SDL3). */
-    DEC_CONSTS(KSCAN_NONUSHASH, 50);
 
     DEC_CONSTK(EXCLAIM);
     DEC_CONSTK(QUOTEDBL);
