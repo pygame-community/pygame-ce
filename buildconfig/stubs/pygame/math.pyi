@@ -205,79 +205,79 @@ class _GenericVector(Collection[float]):
 class VectorElementwiseProxy(Generic[_TVec]):
     def __add__(
         self,
-        other: float | _TVec | VectorElementwiseProxy[_TVec],
+        other: float | SequenceLike[float] | VectorElementwiseProxy[_TVec],
     ) -> _TVec: ...
     def __radd__(
         self,
-        other: float | _TVec | VectorElementwiseProxy[_TVec],
+        other: float | SequenceLike[float] | VectorElementwiseProxy[_TVec],
     ) -> _TVec: ...
     def __sub__(
         self,
-        other: float | _TVec | VectorElementwiseProxy[_TVec],
+        other: float | SequenceLike[float] | VectorElementwiseProxy[_TVec],
     ) -> _TVec: ...
     def __rsub__(
         self,
-        other: float | _TVec | VectorElementwiseProxy[_TVec],
+        other: float | SequenceLike[float] | VectorElementwiseProxy[_TVec],
     ) -> _TVec: ...
     def __mul__(
         self,
-        other: float | _TVec | VectorElementwiseProxy[_TVec],
+        other: float | SequenceLike[float] | VectorElementwiseProxy[_TVec],
     ) -> _TVec: ...
     def __rmul__(
         self,
-        other: float | _TVec | VectorElementwiseProxy[_TVec],
+        other: float | SequenceLike[float] | VectorElementwiseProxy[_TVec],
     ) -> _TVec: ...
     def __truediv__(
         self,
-        other: float | _TVec | VectorElementwiseProxy[_TVec],
+        other: float | SequenceLike[float] | VectorElementwiseProxy[_TVec],
     ) -> _TVec: ...
     def __rtruediv__(
         self,
-        other: float | _TVec | VectorElementwiseProxy[_TVec],
+        other: float | SequenceLike[float] | VectorElementwiseProxy[_TVec],
     ) -> _TVec: ...
     def __floordiv__(
         self,
-        other: float | _TVec | VectorElementwiseProxy[_TVec],
+        other: float | SequenceLike[float] | VectorElementwiseProxy[_TVec],
     ) -> _TVec: ...
     def __rfloordiv__(
         self,
-        other: float | _TVec | VectorElementwiseProxy[_TVec],
+        other: float | SequenceLike[float] | VectorElementwiseProxy[_TVec],
     ) -> _TVec: ...
     def __mod__(
         self,
-        other: float | _TVec | VectorElementwiseProxy[_TVec],
+        other: float | SequenceLike[float] | VectorElementwiseProxy[_TVec],
     ) -> _TVec: ...
     def __rmod__(
         self,
-        other: float | _TVec | VectorElementwiseProxy[_TVec],
+        other: float | SequenceLike[float] | VectorElementwiseProxy[_TVec],
     ) -> _TVec: ...
     def __pow__(
         self,
-        power: float | _TVec | VectorElementwiseProxy[_TVec],
+        power: float | SequenceLike[float] | VectorElementwiseProxy[_TVec],
         mod: None = None,
     ) -> _TVec: ...
     def __rpow__(
         self,
-        power: float | _TVec | VectorElementwiseProxy[_TVec],
+        power: float | SequenceLike[float] | VectorElementwiseProxy[_TVec],
         mod: None = None,
     ) -> _TVec: ...
     def __eq__(self, other: Any) -> bool: ...
     def __ne__(self, other: Any) -> bool: ...
     def __gt__(
         self,
-        other: float | _TVec | VectorElementwiseProxy[_TVec],
+        other: float | SequenceLike[float] | VectorElementwiseProxy[_TVec],
     ) -> bool: ...
     def __lt__(
         self,
-        other: float | _TVec | VectorElementwiseProxy[_TVec],
+        other: float | SequenceLike[float] | VectorElementwiseProxy[_TVec],
     ) -> bool: ...
     def __ge__(
         self,
-        other: float | _TVec | VectorElementwiseProxy[_TVec],
+        other: float | SequenceLike[float] | VectorElementwiseProxy[_TVec],
     ) -> bool: ...
     def __le__(
         self,
-        other: float | _TVec | VectorElementwiseProxy[_TVec],
+        other: float | SequenceLike[float] | VectorElementwiseProxy[_TVec],
     ) -> bool: ...
     def __abs__(self) -> _TVec: ...
     def __neg__(self) -> _TVec: ...
