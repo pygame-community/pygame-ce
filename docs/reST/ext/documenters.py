@@ -1,24 +1,7 @@
-import astroid
 import autoapi
 import autoapi.documenters
 from autoapi._objects import PythonClass
 import re
-
-
-def _collections_abc_import_hook(modname):
-    # Python 3.15 removed Lib/collections/abc.py; collections/__init__.py now
-    # registers _collections_abc as collections.abc at runtime. astroid finds
-    # it anyway when _collections_abc is a frozen module, but debug builds of
-    # Python don't use frozen modules, so there astroid can't import
-    # collections.abc. Stub classes deriving from collections.abc classes
-    # (e.g. Rect, through _GenericRect) then lose all their inherited members,
-    # and the generated doc headers are missing their DOC_* defines.
-    if modname == "collections.abc":
-        return astroid.MANAGER.ast_from_module_name("_collections_abc")
-    raise astroid.AstroidBuildingError(modname=modname)
-
-
-astroid.MANAGER.register_failed_import_hook(_collections_abc_import_hook)
 
 def _enclosing_class_name(object):
     parts = object.qual_name.split(".")[:-1]
