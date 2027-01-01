@@ -519,6 +519,7 @@ def aalines(
     color: ColorLike,
     closed: bool,
     points: SequenceLike[Point],
+    width: int = 1,
 ) -> Rect:
     """Draw multiple contiguous straight antialiased line segments.
 
@@ -540,6 +541,10 @@ def aalines(
         additionally if the ``closed`` parameter is ``True`` another line segment
         will be drawn from ``(x3, y3)`` to ``(x1, y1)``
     :type points: tuple(point) or list(point)
+    :param int width: (optional) used for line thickness
+
+            | if width >= 1, used for line thickness (default is 1)
+            | if width < 1, lines of width == 1 will be drawn
 
     :returns: a rect bounding the changed pixels, if nothing is drawn the
         bounding rect's position will be the position of the first point in the
@@ -555,6 +560,8 @@ def aalines(
     .. versionchanged:: 2.4.0 Removed deprecated ``blend`` argument
     .. versionchanged:: 2.5.0 ``blend`` argument re-added for backcompat, but will
         always raise a deprecation exception when used
+    .. versionchanged:: 3.0.0 Added ``width`` in place of the deprecated
+        ``blend`` argument, which is now keyword-only
     """
 
 def flood_fill(surface: Surface, color: ColorLike | Surface, start_pos: Point) -> Rect:
