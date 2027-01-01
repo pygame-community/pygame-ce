@@ -2276,9 +2276,8 @@ draw_aaline_width(SDL_Surface *surf, SDL_Rect surf_clip_rect,
         }
     }
 
-    /* By moving the points one pixel down, we can assume y is never negative.
-     * That permit us to use (int)y to round down instead of having to use
-     * floor(y). We then draw the pixels one higher.*/
+    /* Move the points one pixel down and draw the pixels one higher. y can
+     * still be negative here, so it has to be rounded down with floorf. */
     from_y += 1.0f;
     to_y += 1.0f;
 
@@ -2287,16 +2286,16 @@ draw_aaline_width(SDL_Surface *surf, SDL_Rect surf_clip_rect,
     x_pixel_start = (int)from_x;
     y_endpoint = intersect_y = from_y + gradient * (x_pixel_start - from_x);
     if (to_x > clip_left + 1.0f) {
-        brightness = y_endpoint - (int)y_endpoint;
+        brightness = y_endpoint - floorf(y_endpoint);
         if (steep) {
-            x = (int)y_endpoint;
+            x = (int)floorf(y_endpoint);
             y = x_pixel_start;
         }
         else {
             x = x_pixel_start;
-            y = (int)y_endpoint;
+            y = (int)floorf(y_endpoint);
         }
-        if ((int)y_endpoint < y_endpoint) {
+        if (floorf(y_endpoint) < y_endpoint) {
             if (steep) {
                 pixel_color =
                     get_antialiased_color(surf, surf_clip_rect, surf_format,
@@ -2314,9 +2313,9 @@ draw_aaline_width(SDL_Surface *surf, SDL_Rect surf_clip_rect,
         }
         brightness = 1 - brightness;
         if (steep) {
-            pixel_color =
-                get_antialiased_color(surf, surf_clip_rect, surf_format,
-                                      x - width, y, color, brightness);
+            pixel_color = get_antialiased_color(
+                surf, surf_clip_rect, surf_format, x - width + extra_width - 1,
+                y, color, brightness);
             set_and_check_rect(surf, surf_clip_rect,
                                x - width + extra_width - 1, y, pixel_color,
                                drawn_area);
@@ -2345,16 +2344,16 @@ draw_aaline_width(SDL_Surface *surf, SDL_Rect surf_clip_rect,
     x_pixel_end = (int)ceil(to_x);
     if (from_x < clip_right - 1.0f) {
         y_endpoint = to_y + gradient * (x_pixel_end - to_x);
-        brightness = y_endpoint - (int)y_endpoint;
+        brightness = y_endpoint - floorf(y_endpoint);
         if (steep) {
-            x = (int)y_endpoint;
+            x = (int)floorf(y_endpoint);
             y = x_pixel_end;
         }
         else {
             x = x_pixel_end;
-            y = (int)y_endpoint;
+            y = (int)floorf(y_endpoint);
         }
-        if ((int)y_endpoint < y_endpoint) {
+        if (floorf(y_endpoint) < y_endpoint) {
             if (steep) {
                 pixel_color =
                     get_antialiased_color(surf, surf_clip_rect, surf_format,
@@ -2378,7 +2377,7 @@ draw_aaline_width(SDL_Surface *surf, SDL_Rect surf_clip_rect,
             set_and_check_rect(surf, surf_clip_rect,
                                x - width + extra_width - 1, y, pixel_color,
                                drawn_area);
-            start_draw = (int)(x - width);
+            start_draw = (int)(x - width + extra_width);
             end_draw = (int)(x + width) - 1;
             drawhorzlineclipbounding(surf, surf_clip_rect, color, start_draw,
                                      y, end_draw, drawn_area);
@@ -2399,7 +2398,7 @@ draw_aaline_width(SDL_Surface *surf, SDL_Rect surf_clip_rect,
 
     /* main line drawing loop */
     for (x = x_pixel_start; x < x_pixel_end; x++) {
-        y = (int)intersect_y;
+        y = (int)floorf(intersect_y);
         if (steep) {
             brightness = 1 - intersect_y + y;
             pixel_color = get_antialiased_color(

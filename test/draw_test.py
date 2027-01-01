@@ -3024,6 +3024,65 @@ class DrawAALineTest(AALineMixin, DrawTestCase):
     class to add any draw.aaline specific tests to.
     """
 
+    def test_aaline__width_endpoint_intensity(self):
+        """Ensures the ends of a wide line are as smooth as its middle."""
+        for width in (2, 3, 4, 5):
+            for steep in (False, True):
+                with self.subTest(width=width, steep=steep):
+                    surface = pygame.Surface((60, 60))
+                    start, end = (10.25, 10), (10.25, 45)
+                    if not steep:
+                        start, end = start[::-1], end[::-1]
+                    self.draw_aaline(surface, "white", start, end, width)
+
+                    def row(i):
+                        return [
+                            surface.get_at((j, i) if steep else (i, j))
+                            for j in range(20)
+                        ]
+
+                    self.assertEqual(row(10), row(30))
+                    self.assertEqual(row(45), row(30))
+
+    def test_aaline__width_blends_with_destination(self):
+        """Ensures each edge pixel blends with its own background color."""
+        for width in (2, 3, 4, 5):
+            with self.subTest(width=width):
+                surface = pygame.Surface((60, 60))
+                for x in range(60):
+                    surface.fill((x * 4, 0, 255 - x * 4), (x, 0, 1, 60))
+                self.draw_aaline(surface, "white", (10.25, 10), (10.25, 45), width)
+
+                for x in range(20):
+                    self.assertEqual(surface.get_at((x, 10)), surface.get_at((x, 30)))
+
+    def test_aaline__width_negative_coordinates(self):
+        """Ensures a wide line past the top or left edge keeps its smooth edge."""
+        points = (
+            ((5, -1.5), (35, -1.5)),
+            ((-1.5, 5), (-1.5, 35)),
+            ((5, -3.5), (45, 6.5)),
+        )
+        for width in (2, 3, 4, 5):
+            for start, end in points:
+                with self.subTest(width=width, start=start, end=end):
+                    surface = pygame.Surface((60, 60))
+                    self.draw_aaline(surface, "white", start, end, width)
+
+                    # The same line in the middle of a larger surface.
+                    larger = pygame.Surface((80, 80))
+                    start = start[0] + 10, start[1] + 10
+                    end = end[0] + 10, end[1] + 10
+                    self.draw_aaline(larger, "white", start, end, width)
+
+                    for x in range(60):
+                        for y in range(60):
+                            self.assertEqual(
+                                surface.get_at((x, y)),
+                                larger.get_at((x + 10, y + 10)),
+                                (x, y),
+                            )
+
     def test_aaline_endianness(self):
         """test color component order"""
         for depth in (24, 32):
