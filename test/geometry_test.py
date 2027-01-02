@@ -1649,6 +1649,25 @@ class CircleTypeTest(unittest.TestCase):
         # touching
         self.assertEqual([(14.0, 10.0)], c.intersect(c5))
 
+    def test_nested_broken_length_1_sequence(self):
+        """Regression test for https://github.com/pygame-community/pygame-ce/issues/4083
+
+        Remove if https://github.com/pygame-community/pygame-ce/issues/4082 is done.
+        """
+
+        class BrokenSequence:
+            def __len__(self):
+                return 1
+
+            def __getitem__(self, index):
+                raise IndexError
+
+        circle = Circle((0, 0), 1)
+        with self.assertRaises(TypeError):
+            circle.center = BrokenSequence()  # Should not segfault
+        with self.assertRaises(TypeError):
+            circle.center = ([BrokenSequence()],)  # Should not segfault
+
 
 class LineTypeTest(unittest.TestCase):
     class ClassWithLineAttrib:
