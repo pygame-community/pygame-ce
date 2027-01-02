@@ -3308,22 +3308,59 @@ class AALinesMixin(BaseLineMixin):
 
     def test_aalines__blend_warning(self):
         """Using the blend argument should raise a DeprecationWarning"""
-        faulty_blend_values = [0, 1, True, False, None, "", [], type]
+        faulty_blend_values = [0, 1, True, False]
+        args = (pygame.Surface((3, 3)), "white", False, ((0, 0), (1, 1)))
         with warnings.catch_warnings(record=True) as w:
             for count, blend in enumerate(faulty_blend_values):
                 # Cause all warnings to always be triggered.
                 warnings.simplefilter("always")
                 # Trigger DeprecationWarning.
-                self.draw_aalines(
-                    pygame.Surface((2, 2)),
-                    (0, 0, 0, 50),
-                    False,
-                    ((0, 0), (1, 1)),
-                    blend,
-                )
+                bounding1 = self.draw_aalines(*args, blend=blend)
+                # Doesn't trigger DeprecationWarning, interpreted as width
+                bounding2 = self.draw_aalines(*args, blend)
                 # Check if there is only one warning and is a DeprecationWarning.
                 self.assertEqual(len(w), count + 1)
                 self.assertTrue(issubclass(w[-1].category, DeprecationWarning))
+                self.assertEqual(bounding1, bounding2)
+
+    def test_aalines__valid_width_values(self):
+        """Ensures width <= 1 draws the same lines as the default width."""
+        points = ((2, 2), (17, 5), (8, 17))
+        expected = pygame.Surface((20, 20))
+        expected_rect = self.draw_aalines(expected, "white", True, points)
+
+        for width in (-100, -1, 0, 1):
+            surface = pygame.Surface((20, 20))
+            rect = self.draw_aalines(surface, "white", True, points, width=width)
+
+            self.assertEqual(surface.get_buffer().raw, expected.get_buffer().raw)
+            self.assertEqual(rect, expected_rect)
+
+    def test_aalines__width_matches_aaline(self):
+        """Ensures wide aalines draws one wide aaline between each two points."""
+        points = ((10, 10), (45.5, 14), (40, 48.25), (12, 40))
+
+        for width in (2, 3, 10):
+            for closed in (False, True):
+                for count in (2, 3, 4):
+                    with self.subTest(width=width, closed=closed, count=count):
+                        used = points[:count]
+                        surface = pygame.Surface((60, 60))
+                        rect = self.draw_aalines(surface, "white", closed, used, width)
+
+                        expected = pygame.Surface((60, 60))
+                        segments = list(zip(used, used[1:]))
+                        if closed and count > 2:
+                            segments.append((used[-1], used[0]))
+                        rects = [
+                            draw.aaline(expected, "white", start, end, width)
+                            for start, end in segments
+                        ]
+
+                        self.assertEqual(
+                            surface.get_buffer().raw, expected.get_buffer().raw
+                        )
+                        self.assertEqual(rect, rects[0].unionall(rects[1:]))
 
     def test_aalines__kwargs(self):
         """Ensures draw aalines accepts the correct kwargs."""

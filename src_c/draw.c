@@ -311,17 +311,20 @@ aalines(PyObject *self, PyObject *arg, PyObject *kwargs)
     int disable_endpoints;
     int steep_prev;
     int steep_curr;
+    int width = 1; /* Default width. */
     PyObject *blend = NULL;
     int drawn_area[4] = {INT_MAX, INT_MAX, INT_MIN,
                          INT_MIN}; /* Used to store bounding box values */
     int result, closed;
     Py_ssize_t loop, length;
-    static char *keywords[] = {"surface", "color", "closed",
-                               "points",  "blend", NULL};
+    static char *keywords[] = {"surface", "color", "closed", "points",
+                               "width",   "blend", NULL};
 
-    if (!PyArg_ParseTupleAndKeywords(arg, kwargs, "O!OpO|O", keywords,
+    // blend argument is keyword only for backcompat.
+    // if it is passed as a positional argument, it will be handled in width
+    if (!PyArg_ParseTupleAndKeywords(arg, kwargs, "O!OpO|i$O", keywords,
                                      &pgSurface_Type, &surfobj, &colorobj,
-                                     &closed, &points, &blend)) {
+                                     &closed, &points, &width, &blend)) {
         return NULL; /* Exception already set. */
     }
 
@@ -399,6 +402,20 @@ aalines(PyObject *self, PyObject *arg, PyObject *kwargs)
     if (!pgSurface_Lock(surfobj)) {
         PyMem_Free(points_buf);
         return RAISE(PyExc_RuntimeError, "error locking surface");
+    }
+
+    if (width > 1) {
+        for (loop = 1; loop < length; ++loop) {
+            draw_aaline_width(surf, surf_clip_rect, surf_format, color,
+                              xlist[loop - 1], ylist[loop - 1], xlist[loop],
+                              ylist[loop], width, drawn_area);
+        }
+        if (closed && length > 2) {
+            draw_aaline_width(surf, surf_clip_rect, surf_format, color,
+                              xlist[length - 1], ylist[length - 1], xlist[0],
+                              ylist[0], width, drawn_area);
+        }
+        goto finish;
     }
 
     /* first line - if open, add endpoint pixels.*/
@@ -495,6 +512,7 @@ aalines(PyObject *self, PyObject *arg, PyObject *kwargs)
                     disable_endpoints, extra_px);
     }
 
+finish:
     PyMem_Free(points_buf);
 
     if (!pgSurface_Unlock(surfobj)) {
