@@ -237,30 +237,27 @@ class Sprite:
     @property
     def layer(self):
         """
-        Dynamic, read only property for protected _layer attribute.
-        This will get the _layer variable if it exists.
+        Get the layer of the sprite, used for LayeredUpdates and LayeredDirty groups.
 
-        If you try to get it before it is set it will raise an attribute error.
+        Raise AttributeError on access if it has not been set.
+        (Sprite does not set a default, but DirtySprite does.)
 
-        Layer property can only be set before the sprite is added to a group,
-        after that it is read only and a sprite's layer in a group should be
+        Layer can only be set when the sprite is not in any groups;
+        otherwise it is read-only and a sprite's layer in a group should be
         set via the group's change_layer() method.
 
-        :return: layer as an int, or raise AttributeError.
+        :return: layer integer, or raise AttributeError.
         """
-        return getattr(self, "_layer")
+        return self._layer
 
     @layer.setter
     def layer(self, value):
-        if not self.alive():
-            setattr(self, "_layer", value)
-        else:
+        if self.alive():
             raise AttributeError(
-                "Can't set layer directly after "
-                "adding to group. Use "
-                "group.change_layer(sprite, new_layer) "
-                "instead."
+                "Can't set layer while self is in groups. "
+                "Use group.change_layer(sprite, new_layer) instead."
             )
+        self._layer = value
 
 
 class DirtySprite(Sprite):
@@ -289,9 +286,9 @@ class DirtySprite(Sprite):
         change visible to 1, you must set dirty to 1 for it to be erased from
         the screen.)
 
-    _layer = 0
+    layer = 0
         0 is the default value but this can be set differently
-        when subclassing.
+        when subclassing (before adding the sprite to groups).
 
     """
 
@@ -302,8 +299,9 @@ class DirtySprite(Sprite):
         self.blendmode = 0
         self._visible = 1
 
-        # Default 0 unless initialized differently.
-        self._layer = getattr(self, "_layer", 0)
+        # Default 0 unless initialized already
+        if not hasattr(self, "_layer"):
+            self._layer = 0
         self.source_rect = None
         Sprite.__init__(self, *groups)
 
@@ -328,29 +326,6 @@ class DirtySprite(Sprite):
     @visible.setter
     def visible(self, value):
         self._set_visible(value)
-
-    @property
-    def layer(self):
-        """
-        Layer property can only be set before the sprite is added to a group,
-        after that it is read only and a sprite's layer in a group should be
-        set via the group's change_layer() method.
-
-        Overwrites dynamic property from sprite class for speed.
-        """
-        return self._layer
-
-    @layer.setter
-    def layer(self, value):
-        if not self.alive():
-            self._layer = value
-        else:
-            raise AttributeError(
-                "Can't set layer directly after "
-                "adding to group. Use "
-                "group.change_layer(sprite, new_layer) "
-                "instead."
-            )
 
     def __repr__(self):
         return (
@@ -767,10 +742,9 @@ class LayeredUpdates(AbstractGroup):
             try:
                 layer = sprite.layer
             except AttributeError:
-                layer = self._default_layer
-                setattr(sprite, "_layer", layer)
+                layer = sprite._layer = self._default_layer
         elif hasattr(sprite, "_layer"):
-            setattr(sprite, "_layer", layer)
+            sprite._layer = layer
 
         sprites = self._spritelist  # speedup
         sprites_layers = self._spritelayers
@@ -959,7 +933,7 @@ class LayeredUpdates(AbstractGroup):
             mid += 1
         sprites.insert(mid, sprite)
         if hasattr(sprite, "_layer"):
-            setattr(sprite, "_layer", new_layer)
+            sprite._layer = new_layer
 
         # add layer info
         sprites_layers[sprite] = new_layer
