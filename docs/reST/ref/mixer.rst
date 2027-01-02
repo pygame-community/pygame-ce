@@ -731,7 +731,7 @@ The following file formats are supported
       .. note:: Due to a change in SDL_mixer 2.8.0 (starting in pygame-ce 2.4.1
          in the standard build), the queued Sound was also played after
          ``Channel.stop()``, the opposite of the documented behavior.
-         Pygame-ce 2.5.9 restores the historical behavior of discarding
+         Pygame-ce 2.5.10 restores the historical behavior of discarding
          the queued Sound on ``Channel.stop()``.
 
       .. ## Channel.queue ##

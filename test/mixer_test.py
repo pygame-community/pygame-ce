@@ -964,7 +964,7 @@ class ChannelTypeTest(unittest.TestCase):
         ch1.stop()  # Just in case
 
         # If we play a 10 ms sound, and queue a 300 ms sound, we should
-        # see that it has advanced to the queued sound within 100 ms.
+        # see that it has advanced to the queued sound within 200 ms.
         ch1.play(sound1)
         ch1.queue(sound2)
         advanced_to_sound2 = False
