@@ -33,6 +33,12 @@ Removed the `filename` argument and added `get_debug_info` to get the raw string
 ### `__contains__` (`value in rect`)
 Removed the undocumented `__contains__` functionality to check if one rect is completely inside another rect. Use the `contains()` method instead. (The original behavior of checking if the value is a coordinate or dimension is preserved.)
 
+## `sprite`
+
+### `Group`
+The `.has()` method now returns `True` when no sprites or only empty group(s) are passed in, consistent with `all()`.
+If the old behavior is actually desired, then add a manual check.
+
 ## `transform`
 
 ### Legacy smoothscale backends
