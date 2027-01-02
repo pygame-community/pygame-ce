@@ -46,3 +46,4 @@
 #define DOC_LINE_FLIPAB "flip_ab() -> Line\nflips the line a and b points"
 #define DOC_LINE_FLIPABIP "flip_ab_ip() -> None\nflips the line a and b points, in place"
 #define DOC_LINE_PROJECT "project(point: tuple[float, float], clamp=False) -> tuple[float, float]\nprojects the line onto the given line"
+#define DOC_LINE_COLLIDELINE "collideline(line, /) -> bool\ncollideline((ax, ay), (bx, by), /) -> bool\ncollideline(ax, ay, bx, by, /) -> bool\ntests if a line intersects with this line"

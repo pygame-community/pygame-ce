@@ -2234,6 +2234,109 @@ class LineTypeTest(unittest.TestCase):
         projected_point = bad_line.project(test_bad_line_point)
         self.assertEqual(math.ceil(projected_point[0]), 0)
 
+    def test_meth_collideline_argtype(self):
+        """tests if the function correctly handles incorrect types as parameters"""
+        invalid_types = (None, [], "1", (1,), Vector2(1, 1), 1, Circle(0, 0, 1))
+
+        line = Line(0, 0, 10, 10)
+
+        for value in invalid_types:
+            with self.assertRaises(TypeError):
+                line.collideline(value)
+
+    def test_meth_collideline_argnum(self):
+        line = Line(0, 0, 10, 10)
+
+        # no params
+        with self.assertRaises(TypeError):
+            line.collideline()
+
+        # wrong number of params
+        for arg in ((1, 5), (1, 2, 3), (1, 2, 3, 4, 5), (line, line)):
+            with self.assertRaises(TypeError):
+                line.collideline(*arg)
+
+    def test_meth_collideline(self):
+        A = Line(0, 0, 1, 1)
+        B = Line(0, 1, 1, 0)
+
+        self.assertTrue(A.collideline(B))
+        self.assertTrue(A.collideline((0, 1), (1, 0)))
+        self.assertTrue(A.collideline(0, 1, 1, 0))
+        self.assertTrue(A.collideline((0, 1, 1, 0)))
+        self.assertTrue(A.collideline(A))
+        self.assertFalse(A.collideline(2, 0, 3, 1))
+
+        with self.assertRaises(TypeError):
+            A.collideline()
+
+        with self.assertRaises(TypeError):
+            A.collideline(1, 5)
+
+    def test_meth_collideline_collinear(self):
+        """Ensures lines on the same straight line collide only where they overlap"""
+        line = Line(0, 0, 4, 0)
+
+        self.assertTrue(line.collideline(2, 0, 6, 0))  # overlapping
+        self.assertTrue(line.collideline(1, 0, 3, 0))  # contained
+        self.assertTrue(line.collideline(-2, 0, 6, 0))  # containing
+        self.assertTrue(line.collideline(4, 0, 8, 0))  # touching end to end
+        self.assertTrue(line.collideline(8, 0, 4, 0))  # touching, reversed
+        self.assertFalse(line.collideline(5, 0, 8, 0))  # apart
+        self.assertFalse(line.collideline(0, 1, 4, 1))  # parallel
+
+        vertical = Line(1, 1, 1, 5)
+        self.assertTrue(vertical.collideline(1, 3, 1, 9))
+        self.assertFalse(vertical.collideline(1, 6, 1, 9))
+
+        diagonal = Line(0, 0, 4, 4)
+        self.assertTrue(diagonal.collideline(2, 2, 6, 6))
+        self.assertFalse(diagonal.collideline(5, 5, 6, 6))
+
+    def test_meth_collideline_exact(self):
+        """Ensures the answer is exact for the given coordinates, with no rounding"""
+        # these points are exactly on one straight line
+        line = Line((-6.9, 0.5), (0.4, 2.8))
+        self.assertTrue(line.collideline((-1.06, 2.34), (-0.33, 2.57)))
+        self.assertTrue(
+            Line((8.4, -6.1), (13.8, -1.4)).collideline((11.64, -3.28), (12.72, -2.34))
+        )
+        self.assertTrue(
+            Line((0.6, -3.5), (2.6, -8.5)).collideline((1.8, -6.5), (2.6, -8.5))
+        )
+
+        # the same short line, moved by the smallest possible step off the line
+        for direction in (0, 9):
+            self.assertFalse(
+                line.collideline(
+                    (-1.06, math.nextafter(2.34, direction)),
+                    (-0.33, math.nextafter(2.57, direction)),
+                )
+            )
+
+    def test_meth_collideline_not_finite(self):
+        """Ensures lines with infinite or NaN coordinates never collide"""
+        line = Line(0, 0, 4, 4)
+
+        for value in (math.inf, -math.inf, math.nan):
+            self.assertFalse(line.collideline(value, 0, 4, 0))
+            self.assertFalse(line.collideline(2, value, 2, 0))
+            self.assertFalse(Line(0, 4, value, 0).collideline(line))
+
+    def test_meth_collideline_zero_length(self):
+        """Ensures a zero length line collides only where its point is on the other line"""
+        line = Line(0, 0, 4, 4)
+
+        self.assertTrue(line.collideline(2, 2, 2, 2))
+        self.assertTrue(line.collideline(4, 4, 4, 4))
+        self.assertTrue(Line(2, 2, 2, 2).collideline(line))
+        self.assertFalse(line.collideline(2, 1, 2, 1))
+        self.assertFalse(line.collideline(5, 5, 5, 5))
+
+        point = Line(1, 1, 1, 1)
+        self.assertTrue(point.collideline(point))
+        self.assertFalse(point.collideline(1, 2, 1, 2))
+
     def test__str__(self):
         """Checks whether the __str__ method works correctly."""
         l_str = "Line((10.1, 10.2), (4.3, 56.4))"
