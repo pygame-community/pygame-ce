@@ -251,6 +251,27 @@ class RendererTest(unittest.TestCase):
         else:
             self.assertEqual(sys.getrefcount(r), 1)
 
+    def test_vsync(self):
+        self.assertIsInstance(self.renderer.vsync, int)
+        self.assertEqual(self.renderer.vsync, 0)
+        self.renderer.vsync = 1
+        self.assertEqual(self.renderer.vsync, 1)
+        self.renderer.vsync = False
+        self.assertEqual(self.renderer.vsync, 0)
+        self.renderer.vsync = True
+        self.assertEqual(self.renderer.vsync, 1)
+        self.renderer.vsync = 0
+        # Other valid intervals are not tested as they are rarely supported by the render driver.
+        with self.assertRaises(TypeError):
+            self.renderer.vsync = "enabled"
+        with self.assertRaises(TypeError):
+            self.renderer.vsync = 0.5
+        with self.assertRaises(TypeError):
+            truthy_value = [0, 1]
+            self.renderer.vsync = truthy_value
+        with self.assertRaises(pygame.error):
+            self.renderer.vsync = -10
+
 
 @unittest.skipIf(SDL < (3, 0, 0), "SDL2 support for pygame._render is discontinued")
 class TextureTest(unittest.TestCase):
