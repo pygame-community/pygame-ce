@@ -306,7 +306,7 @@ aalines(PyObject *self, PyObject *arg, PyObject *kwargs)
     float pts[4];
     float pts_prev[4];
     float x, y;
-    int l, t;
+    int l = 0, t = 0;
     int extra_px;
     int disable_endpoints;
     int steep_prev;
@@ -380,16 +380,20 @@ aalines(PyObject *self, PyObject *arg, PyObject *kwargs)
 
     for (loop = 0; loop < length; ++loop) {
         item = PySequence_GetItem(points, loop);
-        result = pg_TwoFloatsFromObj(item, &x, &y);
-        if (loop == 0) {
-            l = (int)x;
-            t = (int)y;
+        if (!item) {
+            PyMem_Free(points_buf);
+            return NULL;
         }
+        result = pg_TwoFloatsFromObj(item, &x, &y);
         Py_DECREF(item);
 
         if (!result) {
             PyMem_Free(points_buf);
             return RAISE(PyExc_TypeError, "points must be number pairs");
+        }
+        if (loop == 0) {
+            l = (int)x;
+            t = (int)y;
         }
 
         xlist[loop] = x;
@@ -584,6 +588,11 @@ lines(PyObject *self, PyObject *arg, PyObject *kwargs)
 
     for (loop = 0; loop < length; ++loop) {
         item = PySequence_GetItem(points, loop);
+        if (!item) {
+            PyMem_Free(xlist);
+            PyMem_Free(ylist);
+            return NULL;
+        }
         result = pg_TwoIntsFromObj(item, &x, &y);
         Py_DECREF(item);
 
@@ -1053,7 +1062,7 @@ polygon(PyObject *self, PyObject *arg, PyObject *kwargs)
     SDL_Surface *surf = NULL;
     Uint32 color;
     int width = 0; /* Default width. */
-    int x, y, result, l, t;
+    int x, y, result, l = 0, t = 0;
     int drawn_area[4] = {INT_MAX, INT_MAX, INT_MIN,
                          INT_MIN}; /* Used to store bounding box values */
     Py_ssize_t loop, length;
@@ -1119,16 +1128,20 @@ polygon(PyObject *self, PyObject *arg, PyObject *kwargs)
 
     for (loop = 0; loop < length; ++loop) {
         item = PySequence_GetItem(points, loop);
-        result = pg_TwoIntsFromObj(item, &x, &y);
-        if (loop == 0) {
-            l = x;
-            t = y;
+        if (!item) {
+            PyMem_Free(points_buf);
+            return NULL;
         }
+        result = pg_TwoIntsFromObj(item, &x, &y);
         Py_DECREF(item);
 
         if (!result) {
             PyMem_Free(points_buf);
             return RAISE(PyExc_TypeError, "points must be number pairs");
+        }
+        if (loop == 0) {
+            l = x;
+            t = y;
         }
 
         xlist[loop] = x;
@@ -1412,8 +1425,8 @@ swap(float *a, float *b)
 #define WORD_BITS (CHAR_BIT * sizeof(unsigned int))
 
 struct point2d {
-    Uint32 x;
-    Uint32 y;
+    int x;
+    int y;
 };
 
 static inline void
@@ -2593,8 +2606,8 @@ flood_fill_inner(SDL_Surface *surf, int x1, int y1, Uint32 new_color,
         next_frontier_size = 0;
 
         for (size_t i = 0; i < frontier_size; i++) {
-            unsigned int x = frontier[i].x;
-            unsigned int y = frontier[i].y;
+            int x = frontier[i].x;
+            int y = frontier[i].y;
 
             Uint32 current_color = 0;
 
@@ -2616,8 +2629,8 @@ flood_fill_inner(SDL_Surface *surf, int x1, int y1, Uint32 new_color,
             add_pixel_to_drawn_list(x, y, drawn_area);
 
             for (int n = 0; n < 4; n++) {
-                long nx = x + VN_X[n];
-                long ny = y + VN_Y[n];
+                int nx = x + VN_X[n];
+                int ny = y + VN_Y[n];
 
                 if (!(nx >= cliprect.x && nx < cliprect.x + cliprect.w &&
                       ny >= cliprect.y && ny < cliprect.y + cliprect.h)) {
@@ -2634,7 +2647,8 @@ flood_fill_inner(SDL_Surface *surf, int x1, int y1, Uint32 new_color,
 
                 if (next_frontier_size == frontier_bufsize) {
                     // grow frontier arrays
-                    struct point2d *old_buf = frontier_next;
+                    struct point2d *old_frontier_next = frontier_next;
+                    struct point2d *old_frontier = frontier;
 
                     frontier_bufsize *= 4;
 
@@ -2643,17 +2657,17 @@ flood_fill_inner(SDL_Surface *surf, int x1, int y1, Uint32 new_color,
                                 frontier_bufsize * sizeof(struct point2d));
                     if (frontier_next == NULL) {
                         free(mask);
-                        free(frontier);
-                        free(old_buf);
+                        free(old_frontier);
+                        free(old_frontier_next);
                         PyErr_NoMemory();
                         return -1;
                     }
 
-                    old_buf = frontier;
-                    frontier = realloc(
-                        frontier, frontier_bufsize * sizeof(struct point2d));
+                    frontier =
+                        realloc(old_frontier,
+                                frontier_bufsize * sizeof(struct point2d));
                     if (frontier == NULL) {
-                        free(old_buf);
+                        free(old_frontier);
                         free(mask);
                         free(frontier_next);
                         PyErr_NoMemory();
