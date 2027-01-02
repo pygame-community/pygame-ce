@@ -1508,6 +1508,81 @@ class Vector2TypeTest(unittest.TestCase):
         v15 = pygame.math.Vector2(float('nan'), float('nan'))
         self.assertTrue(math.isnan(v15.angle))
 
+    def test_angle_setter(self):
+        for angle, expected in (
+            (0, (5, 0)),
+            (90, (0, 5)),
+            (180, (-5, 0)),
+            (-90, (0, -5)),
+            (math.degrees(math.atan2(4, 3)), (3, 4)),
+            (450, (0, 5)),
+            (-270, (0, 5)),
+        ):
+            with self.subTest(angle=angle):
+                v = Vector2(3, -4)
+                v.angle = angle
+                self.assertAlmostEqual(v.x, expected[0])
+                self.assertAlmostEqual(v.y, expected[1])
+
+    def test_angle_rad_setter(self):
+        for angle, expected in (
+            (0, (5, 0)),
+            (math.pi / 2, (0, 5)),
+            (math.pi, (-5, 0)),
+            (-math.pi / 2, (0, -5)),
+            (math.atan2(4, 3), (3, 4)),
+            (5 * math.pi / 2, (0, 5)),
+            (-3 * math.pi / 2, (0, 5)),
+        ):
+            with self.subTest(angle=angle):
+                v = Vector2(3, -4)
+                v.angle_rad = angle
+                self.assertAlmostEqual(v.x, expected[0])
+                self.assertAlmostEqual(v.y, expected[1])
+
+    def test_angle_add_wraps(self):
+        v = Vector2(3, 4)
+        v.angle = 170
+        v.angle += 20
+        self.assertAlmostEqual(v.length(), 5)
+        self.assertAlmostEqual(v.angle, -170)
+
+    def test_angle_setters_huge_angle(self):
+        """The result must not depend on the starting direction."""
+        for name, turn in (("angle", 360), ("angle_rad", 2 * math.pi)):
+            for angle in (1e15, -1e15, 1e20):
+                expected = Vector2(5, 0)
+                setattr(expected, name, math.fmod(angle, turn))
+                for start in ((5, 0), (0, 5), (3, -4), (-4, -3)):
+                    with self.subTest(name=name, angle=angle, start=start):
+                        v = Vector2(start)
+                        setattr(v, name, angle)
+                        self.assertAlmostEqual(v.x, expected.x)
+                        self.assertAlmostEqual(v.y, expected.y)
+
+    def test_angle_setters_zero_vector(self):
+        for name in ("angle", "angle_rad"):
+            with self.subTest(name=name):
+                for angle in (1.5, 90, math.pi / 2, 180, math.pi):
+                    v = Vector2(0, 0)
+                    setattr(v, name, angle)
+                    self.assertEqual(v, (0, 0))
+                    self.assertEqual(getattr(v, name), 0.0)
+
+    def test_angle_setters_invalid(self):
+        for name in ("angle", "angle_rad"):
+            with self.subTest(name=name):
+                v = Vector2(3, 4)
+                for value in ("90", None, (1, 2)):
+                    with self.assertRaises(TypeError):
+                        setattr(v, name, value)
+                with self.assertRaises(TypeError) as ctx:
+                    delattr(v, name)
+                self.assertEqual(
+                    str(ctx.exception), f"Cannot delete the {name} attribute"
+                )
+                self.assertEqual(v, (3, 4))
+
 
 class Vector3TypeTest(unittest.TestCase):
     def setUp(self):

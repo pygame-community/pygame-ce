@@ -2548,6 +2548,62 @@ vector2_rotate_ip(pgVector *self, PyObject *angleObject)
     Py_RETURN_NONE;
 }
 
+/* Rotate self in place so that it points at angle_rad, keeping its length */
+static int
+_vector2_set_angle_helper(pgVector *self, double angle_rad)
+{
+    double tmp[2];
+    double delta =
+        fmod(angle_rad, TWO_PI) - atan2(self->coords[1], self->coords[0]);
+
+    /* Checks to see if vector is of length zero. In this case the rotation
+     * does not do anything. */
+    if (self->coords[0] == 0 && self->coords[1] == 0) {
+        return 0;
+    }
+
+    memcpy(tmp, self->coords, 2 * sizeof(double));
+    if (!_vector2_rotate_helper(self->coords, tmp, delta, self->epsilon)) {
+        return -1;
+    }
+    return 0;
+}
+
+static int
+vector2_set_angle(pgVector *self, PyObject *value, void *closure)
+{
+    double angle;
+
+    if (value == NULL) {
+        PyErr_SetString(PyExc_TypeError, "Cannot delete the angle attribute");
+        return -1;
+    }
+
+    angle = PyFloat_AsDouble(value);
+    if (angle == -1.0 && PyErr_Occurred()) {
+        return -1;
+    }
+    return _vector2_set_angle_helper(self, DEG2RAD(fmod(angle, 360.0)));
+}
+
+static int
+vector2_set_angle_rad(pgVector *self, PyObject *value, void *closure)
+{
+    double angle;
+
+    if (value == NULL) {
+        PyErr_SetString(PyExc_TypeError,
+                        "Cannot delete the angle_rad attribute");
+        return -1;
+    }
+
+    angle = PyFloat_AsDouble(value);
+    if (angle == -1.0 && PyErr_Occurred()) {
+        return -1;
+    }
+    return _vector2_set_angle_helper(self, angle);
+}
+
 static PyObject *
 vector2_cross(pgVector *self, PyObject *other)
 {
@@ -2687,8 +2743,9 @@ static PyMethodDef vector2_methods[] = {
 static PyGetSetDef vector2_getsets[] = {
     {"x", (getter)vector_getx, (setter)vector_setx, NULL, NULL},
     {"y", (getter)vector_gety, (setter)vector_sety, NULL, NULL},
-    {"angle", (getter)vector_get_angle, NULL, DOC_MATH_VECTOR2_ANGLE, NULL},
-    {"angle_rad", (getter)vector_get_angle_rad, NULL,
+    {"angle", (getter)vector_get_angle, (setter)vector2_set_angle,
+     DOC_MATH_VECTOR2_ANGLE, NULL},
+    {"angle_rad", (getter)vector_get_angle_rad, (setter)vector2_set_angle_rad,
      DOC_MATH_VECTOR2_ANGLERAD, NULL},
     {NULL, 0, NULL, NULL, NULL} /* Sentinel */
 };
