@@ -20,6 +20,11 @@ IS_PYPY = "PyPy" == platform.python_implementation()
 FREQUENCIES = [11025, 22050, 44100, 48000]
 SIZES = [-16, -8, 8, 16]  # fixme
 # size 32 failed in test_get_init__returns_exact_values_used_for_init
+
+# SDL3 does not support unsigned 16 bit audio
+if pygame.get_sdl_version()[0] > 2:
+    SIZES.remove(16)
+
 CHANNELS = [1, 2]
 BUFFERS = [3024]
 
@@ -198,9 +203,11 @@ class MixerModuleTest(unittest.TestCase):
 
         # Shrinking stops any sound playing on a channel that goes away.
         sound = get_fake_sound_duration(500)
-        mixer.Channel(20).play(sound)
+        channel = mixer.Channel(20)
+        channel.play(sound)
         self.assertEqual(sound.get_num_channels(), 1)
         mixer.set_num_channels(8)
+        self.assertFalse(channel.get_busy())
         self.assertEqual(mixer.get_num_channels(), 8)
         self.assertEqual(sound.get_num_channels(), 0)
 
@@ -367,6 +374,10 @@ class MixerModuleTest(unittest.TestCase):
         freq = 22050
         format_list = [-8, 8, -16, 16]
         channels_list = [1, 2]
+
+        # SDL3 does not support unsigned 16 bit audio
+        if pygame.get_sdl_version()[0] > 2:
+            format_list.remove(16)
 
         a_lists = {f: [] for f in format_list}
         a32u_mono = arange(0, 256, 1, uint32)
@@ -1042,6 +1053,11 @@ class ChannelTypeTest(unittest.TestCase):
         ch.set_volume(0.2)
         self.assertAlmostEqual(ch.get_volume(), 0.2, places=2)
 
+        # Sound and channel volumes are independent
+        sound.set_volume(0.5)
+        self.assertAlmostEqual(ch.get_volume(), 0.2, places=2)
+        self.assertAlmostEqual(sound.get_volume(), 0.5, places=2)
+
     def test_pause_unpause(self):
         """Test pausing and unpausing a channel."""
 
@@ -1467,9 +1483,12 @@ class SoundTypeTest(unittest.TestCase):
         """Ensure a Sound's volume can be set and read back while playing."""
         sound = get_fake_sound_duration(200)
         sound.set_volume(0.5)
+        mixer.find_channel().set_volume(0.5)
 
-        sound.play(loops=-1)
+        channel = sound.play(loops=-1)
         try:
+            # Sound.play resets the channel volume
+            self.assertEqual(channel.get_volume(), 1.0)
             self.assertAlmostEqual(sound.get_volume(), 0.5, places=2)
             sound.set_volume(0.25)
             self.assertAlmostEqual(sound.get_volume(), 0.25, places=2)

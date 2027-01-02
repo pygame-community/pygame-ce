@@ -1,8 +1,10 @@
+import io
 import os
 import platform
 import sys
 import time
 import unittest
+import wave
 from tempfile import TemporaryDirectory
 
 import pygame
@@ -320,19 +322,37 @@ class MixerMusicModuleTest(unittest.TestCase):
         retrieved_metadata = pygame.mixer.music.get_metadata(path)
         self.assertDictEqual(file_metadata, retrieved_metadata)
 
-    def todo_test_stop(self):
-        # __doc__ (as of 2008-08-02) for pygame.mixer_music.stop:
+    def test_stop(self):
+        """Ensure stop ends playback, and doesn't start queued music."""
+        filename = example_path(os.path.join("data", "house_lo.wav"))
+        pygame.mixer.music.load(filename)
+        pygame.mixer.music.queue(filename)
+        pygame.mixer.music.play()
+        self.assertTrue(pygame.mixer.music.get_busy())
 
-        # Stops the music playback if it is currently playing.
+        pygame.mixer.music.stop()
+        pygame.time.wait(50)
+        self.assertFalse(pygame.mixer.music.get_busy())
 
-        self.fail()
+    def test_rewind(self):
+        """Ensure rewind keeps looping, and doesn't restart finished music."""
+        # 50 ms of silence
+        data = io.BytesIO()
+        with wave.open(data, "wb") as w:
+            w.setparams((1, 2, 44100, 0, "NONE", ""))
+            w.writeframes(bytes(2 * 2205))
+        data.seek(0)
+        pygame.mixer.music.load(data, "wav")
+        self.addCleanup(pygame.mixer.music.unload)
 
-    def todo_test_rewind(self):
-        # __doc__ (as of 2008-08-02) for pygame.mixer_music.rewind:
+        pygame.mixer.music.play(loops=-1)
+        pygame.mixer.music.rewind()
+        pygame.time.wait(300)
+        self.assertTrue(pygame.mixer.music.get_busy())
 
-        # Resets playback of the current music to the beginning.
-
-        self.fail()
+        pygame.mixer.music.stop()
+        pygame.mixer.music.rewind()
+        self.assertFalse(pygame.mixer.music.get_busy())
 
     def todo_test_get_pos(self):
         # __doc__ (as of 2008-08-02) for pygame.mixer_music.get_pos:
@@ -345,15 +365,18 @@ class MixerMusicModuleTest(unittest.TestCase):
 
         self.fail()
 
-    def todo_test_fadeout(self):
-        # __doc__ (as of 2008-08-02) for pygame.mixer_music.fadeout:
+    def test_fadeout(self):
+        """Ensure fadeout ends playback, and doesn't start queued music."""
+        pygame.mixer.music.unload()
+        pygame.mixer.music.fadeout(10)  # Legal with nothing loaded
 
-        # This will stop the music playback after it has been faded out over
-        # the specified time (measured in milliseconds).
-        #
-        # Note, that this function blocks until the music has faded out.
-
-        self.fail()
+        filename = example_path(os.path.join("data", "house_lo.wav"))
+        pygame.mixer.music.load(filename)
+        pygame.mixer.music.queue(filename)
+        pygame.mixer.music.play()
+        pygame.mixer.music.fadeout(10)
+        pygame.time.wait(300)
+        self.assertFalse(pygame.mixer.music.get_busy())
 
     @unittest.skipIf(
         os.environ.get("SDL_AUDIODRIVER") == "disk",
