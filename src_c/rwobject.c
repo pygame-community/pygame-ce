@@ -37,6 +37,10 @@ typedef struct {
     PyObject *seek;
     PyObject *tell;
     PyObject *close;
+    /* Whether _pg_rw_close should call the object's close() method.
+     * Cleared by pgRWops_ReleaseObject, which frees the wrapper
+     * without closing a file object owned by the caller. */
+    int close_file;
 } pgRWHelper;
 
 /*static const char pg_default_encoding[] = "unicode_escape";*/
@@ -115,6 +119,7 @@ fetch_object_methods(pgRWHelper *helper, PyObject *obj)
 {
     helper->read = helper->write = helper->seek = helper->tell =
         helper->close = NULL;
+    helper->close_file = 1;
 
     if (PyObject_HasAttrString(obj, "read")) {
         helper->read = PyObject_GetAttrString(obj, "read");
@@ -445,7 +450,7 @@ _pg_rw_close(SDL_RWops *context)
     PyObject *result;
     PyGILState_STATE state = PyGILState_Ensure();
 
-    if (helper->close) {
+    if (helper->close && helper->close_file) {
         result = PyObject_CallNoArgs(helper->close);
         if (!result) {
             PyErr_Print();
@@ -506,18 +511,29 @@ pgRWops_FromFileObject(PyObject *obj)
 
     rw = SDL_OpenIO(&iface, helper);
     if (rw == NULL) {
+        helper->close_file = 0;
         iface.close(helper);
         return (SDL_RWops *)RAISE(PyExc_IOError, SDL_GetError());
     }
 
     SDL_PropertiesID props = SDL_GetIOProperties(rw);
     if (!props) {
-        iface.close(helper);
+        /* Do not close the caller's file object on setup failure, and
+         * close the IOStream itself so it is not leaked. */
+        helper->close_file = 0;
+        SDL_CloseIO(rw);
         return (SDL_RWops *)RAISE(PyExc_IOError, SDL_GetError());
     }
 
     if (!SDL_SetBooleanProperty(props, "_pygame_is_file_object", 1)) {
-        iface.close(helper);
+        helper->close_file = 0;
+        SDL_CloseIO(rw);
+        return (SDL_RWops *)RAISE(PyExc_IOError, SDL_GetError());
+    }
+
+    if (!SDL_SetPointerProperty(props, "_pygame_rw_helper", helper)) {
+        helper->close_file = 0;
+        SDL_CloseIO(rw);
         return (SDL_RWops *)RAISE(PyExc_IOError, SDL_GetError());
     }
 
@@ -541,6 +557,45 @@ pgRWops_FromFileObject(PyObject *obj)
 #endif
 
     return rw;
+}
+
+/* Free an SDL_RWops returned by pgRWops_FromFileObject (or wrapping a
+ * file object via pgRWops_FromObject) without calling the file object's
+ * close() method.
+ *
+ * The wrapper holds references to the object's bound read/write/seek/
+ * tell/close methods, and each bound method holds the object, so a
+ * wrapper that is never released keeps the file object (and anything
+ * buffered in it) alive forever. Callers that pass a caller-owned file
+ * object to an SDL function with "don't close the destination" must
+ * release the wrapper with this function once they are done with it.
+ * The file object itself is left open for the caller.
+ */
+static void
+pgRWops_ReleaseObject(SDL_RWops *rw)
+{
+    if (rw == NULL) {
+        return;
+    }
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    SDL_PropertiesID props = SDL_GetIOProperties(rw);
+    if (props) {
+        pgRWHelper *helper = (pgRWHelper *)SDL_GetPointerProperty(
+            props, "_pygame_rw_helper", NULL);
+        if (helper) {
+            helper->close_file = 0;
+        }
+    }
+    SDL_CloseIO(rw);
+#else
+    if (rw->close == _pg_rw_close) {
+        pgRWHelper *helper = (pgRWHelper *)rw->hidden.unknown.data1;
+        if (helper) {
+            helper->close_file = 0;
+        }
+    }
+    SDL_RWclose(rw);
+#endif
 }
 
 #if SDL_VERSION_ATLEAST(3, 0, 0)
@@ -869,6 +924,7 @@ MODINIT_DEFINE(rwobject)
     c_api[2] = pg_EncodeFilePath;
     c_api[3] = pg_EncodeString;
     c_api[4] = pgRWops_FromFileObject;
+    c_api[5] = pgRWops_ReleaseObject;
     apiobj = encapsulate_api(c_api, "rwobject");
     if (PyModule_AddObject(module, PYGAMEAPI_LOCAL_ENTRY, apiobj)) {
         Py_XDECREF(apiobj);

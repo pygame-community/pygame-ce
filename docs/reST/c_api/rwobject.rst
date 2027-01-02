@@ -36,6 +36,15 @@ Header file: src_c/include/pygame.h
    If threads are available, the Python GIL is acquired before calling any of the *obj* methods.
    On error raise a Python exception and return ``NULL``.
 
+.. c:function:: void pgRWops_ReleaseObject(SDL_RWops *rw)
+
+   Free a wrapper returned by :c:func:`pgRWops_FromFileObject` (or wrapping
+   a file object via :c:func:`pgRWops_FromObject`) without calling the file
+   object's ``close`` method. The wrapper holds references to the object's
+   bound methods, so it must be released once the caller is done with it,
+   otherwise the file object is kept alive forever. Use this instead of
+   closing the wrapper when the file object is owned by the caller.
+
 .. c:function:: int pgRWops_IsFileObject(SDL_RWops *rw)
 
    Return true if *rw* is a Python file-like object wrapper returned by :c:func:`pgRWops_FromObject`

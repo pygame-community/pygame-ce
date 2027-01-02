@@ -209,6 +209,11 @@ image_save(PyObject *self, PyObject *arg, PyObject *kwarg)
                 else {
                     result = SaveTGA_RW(surf, rw, 1);
                 }
+                /* The savers above were told not to close rw, and the
+                 * file object belongs to the caller, so release the
+                 * wrapper without closing it. Otherwise the wrapper's
+                 * references keep the file object alive forever. */
+                pgRWops_ReleaseObject(rw);
             }
             else {
                 result = -2;
