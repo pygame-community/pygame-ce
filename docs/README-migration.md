@@ -33,6 +33,20 @@ Removed the `filename` argument and added `get_debug_info` to get the raw string
 ### `__contains__` (`value in rect`)
 Removed the undocumented `__contains__` functionality to check if one rect is completely inside another rect. Use the `contains()` method instead. (The original behavior of checking if the value is a coordinate or dimension is preserved.)
 
+## `Surface`
+
+### Constructor errors
+The `Surface()` constructor now raises `TypeError` instead of `ValueError` when an
+argument has the wrong type or shape:
+
+- `size` is not a sequence of two numbers;
+- `depth` is not a number (or is a `Surface`) when `masks` is given;
+- `masks` is not a sequence of length four.
+
+Other errors are unchanged. For example, an unsupported bit depth, a `depth` too
+large to fit in an integer, or a `masks` sequence of length four with invalid items
+still raise `ValueError`, and negative sizes still raise `pygame.error`.
+
 ## `transform`
 
 ### Legacy smoothscale backends
