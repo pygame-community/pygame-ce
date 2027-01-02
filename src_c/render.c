@@ -60,6 +60,31 @@ texture_renderer_draw(pgTextureObject *self, PyObject *area, PyObject *dest);
 static int
 image_renderer_draw(pgImageObject *self, PyObject *area, PyObject *dest);
 
+/* module-level functions */
+static PyObject *
+render_get_drivers(PyObject *self, PyObject *_null)
+{
+    int num_drivers = SDL_GetNumRenderDrivers();
+    PyObject *names_list = PyList_New(num_drivers);
+    if (names_list == NULL) {
+        return NULL; /* exception already set */
+    }
+    for (int i = 0; i < num_drivers; i++) {
+        const char *name = SDL_GetRenderDriver(i);
+        if (name == NULL) {
+            Py_DECREF(names_list);
+            return RAISE(pgExc_SDLError, SDL_GetError());
+        }
+        PyObject *name_obj = PyUnicode_FromString(name);
+        if (name_obj == NULL) {
+            Py_DECREF(names_list);
+            return NULL; /* exception already set */
+        }
+        PyList_SET_ITEM(names_list, i, name_obj);
+    }
+    return names_list;
+}
+
 /* Renderer implementation */
 static PyObject *
 renderer_from_window(PyTypeObject *cls, PyObject *args, PyObject *kwargs)
@@ -1296,7 +1321,9 @@ static PyTypeObject pgImage_Type = {
     //.tp_init = (initproc)image_init,
     .tp_new = PyType_GenericNew, .tp_getset = image_getset};
 
-static PyMethodDef _render_methods[] = {{NULL, NULL, 0, NULL}};
+static PyMethodDef _render_methods[] = {
+    {"get_drivers", (PyCFunction)render_get_drivers, METH_NOARGS, ""},
+    {NULL, NULL, 0, NULL}};
 
 MODINIT_DEFINE(_render)
 {
