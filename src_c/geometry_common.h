@@ -60,6 +60,29 @@ pgCollision_RectCircle(double rx, double ry, double rw, double rh,
 }
 
 static inline int
+pgCollision_LinePoint(pgLineBase *line, double px, double py)
+{
+    /* Points this close to the segment collide, so that points computed in
+     * floating point to lie on it still count */
+    const double epsilon = 1e-6;
+
+    const double abx = line->bx - line->ax, aby = line->by - line->ay;
+    const double apx = px - line->ax, apy = py - line->ay;
+    const double len_sqr = abx * abx + aby * aby;
+
+    /* Closest point of the segment to p, as a fraction of the way from a to
+     * b. A line with no length is just its a point. */
+    double t = 0.0;
+    if (len_sqr > 0.0) {
+        t = (apx * abx + apy * aby) / len_sqr;
+        t = (t < 0.0) ? 0.0 : ((t > 1.0) ? 1.0 : t);
+    }
+
+    const double dx = apx - t * abx, dy = apy - t * aby;
+    return dx * dx + dy * dy <= epsilon * epsilon;
+}
+
+static inline int
 pgIntersection_CircleCircle(pgCircleBase *A, pgCircleBase *B,
                             double *intersections)
 {
