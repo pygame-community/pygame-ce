@@ -610,6 +610,71 @@
 
          .. ## Line.length ##
 
+   .. attribute:: center
+
+         | :sl:`the coordinates of the middle point of the line`
+         | :sg:`center -> (float, float)`
+
+         The center of the line. It's equivalent to `((ax + bx) / 2, (ay + by) / 2)`.
+         Reassigning it moves the `Line` to the new position with matching center.
+
+         .. versionadded:: 3.0.0
+
+         .. ## Line.center ##
+
+   .. attribute:: centerx
+
+         | :sl:`the x coordinate of the middle point of the line`
+         | :sg:`centerx -> float`
+
+         The `x` coordinate of the line's center, calculated as :math:`(ax + bx) / 2`.
+         Reassigning it moves the `Line` to the new position with matching centerx.
+
+         .. versionadded:: 3.0.0
+
+         .. ## Line.centerx ##
+
+   .. attribute:: centery
+
+         | :sl:`the y coordinate of the middle point of the line`
+         | :sg:`centery -> float`
+
+         The `y` coordinate of the line's center, calculated as :math:`(ay + by) / 2`.
+         Reassigning it moves the `Line` to the new position with matching centery.
+
+         .. versionadded:: 3.0.0
+
+         .. ## Line.centery ##
+
+   .. attribute:: angle
+
+         | :sl:`the angle of the line in degrees`
+         | :sg:`angle -> float`
+
+         The angle of the line in degrees, relative to the X-axis, in the interval [-180, 180].
+         It's equivalent to `math.degrees(math.atan2(by - ay, bx - ax))`, the same as
+         `Vector2(b - a).angle`. Since the y-axis points down on screen, positive angles go
+         clockwise. A line whose `a` and `b` points are the same has an angle of `0`.
+         This attribute is read-only and can be changed by modifying the `a` or `b` attributes.
+
+         .. versionadded:: 3.0.0
+
+         .. ## Line.angle ##
+
+   .. attribute:: slope
+
+         | :sl:`the slope of the line`
+         | :sg:`slope -> float`
+
+         The slope of the line. It's equivalent to :math:`(by - ay) / (bx - ax)`.
+         Reading the slope of a vertical line, including one whose `a` and `b` points are the
+         same, raises `ZeroDivisionError`.
+         This attribute is read-only and can be changed by modifying the `a` or `b` attributes.
+
+         .. versionadded:: 3.0.0
+
+         .. ## Line.slope ##
+
    **Line Methods**
 
    ----

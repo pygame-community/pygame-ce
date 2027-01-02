@@ -2017,6 +2017,148 @@ class LineTypeTest(unittest.TestCase):
         expected_length = 5.414794548272353
         self.assertAlmostEqual(line.length, expected_length)
 
+    def test_attrib_center(self):
+        """a full test for the center attribute"""
+        expected_x1 = 10.0
+        expected_y1 = 2.0
+        expected_x2 = 5.0
+        expected_y2 = 6.0
+        expected_a = expected_x1, expected_y1
+        expected_b = expected_x2, expected_y2
+        expected_center = (
+            (expected_x1 + expected_x2) / 2,
+            (expected_y1 + expected_y2) / 2,
+        )
+        line = Line(expected_a, expected_b)
+
+        self.assertAlmostEqual(line.center, expected_center)
+
+        line.center = expected_center[0] - 1, expected_center[1] + 1.321
+
+        self.assertAlmostEqual(
+            line.center, (expected_center[0] - 1, expected_center[1] + 1.321)
+        )
+
+        line = Line(0, 0, 1, 0)
+
+        for value in (None, [], "1", (1,), [1, 2, 3], 1, 1.2):
+            with self.assertRaises(TypeError):
+                line.center = value
+
+        with self.assertRaises(AttributeError):
+            del line.center
+
+    def test_attrib_centerx(self):
+        """a full test for the centerx attribute"""
+        expected_x1 = 10.0
+        expected_y1 = 2.0
+        expected_x2 = 5.0
+        expected_y2 = 6.0
+        expected_a = expected_x1, expected_y1
+        expected_b = expected_x2, expected_y2
+        expected_center = (
+            (expected_x1 + expected_x2) / 2,
+            (expected_y1 + expected_y2) / 2,
+        )
+        line = Line(expected_a, expected_b)
+
+        self.assertAlmostEqual(line.centerx, expected_center[0])
+
+        line.centerx = expected_center[0] - 1
+
+        self.assertAlmostEqual(line.centerx, expected_center[0] - 1)
+
+        line = Line(0, 0, 1, 0)
+
+        for value in (None, [], "1", (1,), [1, 2, 3]):
+            with self.assertRaises(TypeError):
+                line.centerx = value
+
+        with self.assertRaises(AttributeError):
+            del line.centerx
+
+    def test_attrib_centery(self):
+        """a full test for the centery attribute"""
+        expected_x1 = 10.0
+        expected_y1 = 2.0
+        expected_x2 = 5.0
+        expected_y2 = 6.0
+        expected_a = expected_x1, expected_y1
+        expected_b = expected_x2, expected_y2
+        expected_center = (
+            (expected_x1 + expected_x2) / 2,
+            (expected_y1 + expected_y2) / 2,
+        )
+        line = Line(expected_a, expected_b)
+
+        self.assertAlmostEqual(line.centery, expected_center[1])
+
+        line.centery = expected_center[1] - 1.321
+
+        self.assertAlmostEqual(line.centery, expected_center[1] - 1.321)
+
+        line = Line(0, 0, 1, 0)
+
+        for value in (None, [], "1", (1,), [1, 2, 3]):
+            with self.assertRaises(TypeError):
+                line.centery = value
+
+        with self.assertRaises(AttributeError):
+            del line.centery
+
+    def test_attrib_angle(self):
+        """a full test for the angle attribute"""
+        lines = [
+            (Line(300.0, 400.0, 400.0, 1341.0), 83.93394864782331),
+            (Line(300.0, 400.0, 400.0, 371.0), -16.17215901578255),
+            (Line(45.0, 32.0, 94.0, 67.0), 35.53767779197438),
+            (Line(544.0, 235.0, 382.0, 13.0), -126.11934084947974),
+            (Line(0, 0, 10, 0), 0.0),
+            (Line(0, 0, 0, 10), 90.0),
+            (Line(0, 0, 0, -10), -90.0),
+            (Line(0, 0, -10, 0), 180.0),
+            (Line(0, 0, -10, 10), 135.0),
+            (Line(0, 0, -10, -10), -135.0),
+            (Line(5, 5, 5, 5), 0.0),
+        ]
+
+        for line, expected_angle in lines:
+            self.assertAlmostEqual(line.angle, expected_angle)
+            self.assertAlmostEqual(
+                line.angle,
+                math.degrees(math.atan2(line.by - line.ay, line.bx - line.ax)),
+            )
+            self.assertAlmostEqual(
+                line.angle, (Vector2(line.b) - Vector2(line.a)).angle
+            )
+
+        line = Line(0, 0, 1, 0)
+        with self.assertRaises(AttributeError):
+            line.angle = 10
+        with self.assertRaises(AttributeError):
+            del line.angle
+
+    def test_attrib_slope(self):
+        """a full test for the slope attribute"""
+        lines = [
+            (Line(2, 2, 4, 4), 1.0),
+            (Line(4.6, 2.3, 1.6, 7.3), -5 / 3),
+            (Line(1.2, 3.2, 4.5, 3.2), 0.0),
+        ]
+
+        for line, expected_slope in lines:
+            self.assertAlmostEqual(line.slope, expected_slope)
+
+        for line in (Line(2, 0, 2, 1), Line(2, 1, 2, 0), Line(3, 3, 3, 3)):
+            with self.assertRaises(ZeroDivisionError):
+                line.slope
+
+        line = Line(0, 0, 1, 0)
+        with self.assertRaises(AttributeError):
+            line.slope = 10
+        with self.assertRaises(AttributeError):
+            del line.slope
+
     def test_meth_copy(self):
         line = Line(1, 2, 3, 4)
         # check 1 arg passed
