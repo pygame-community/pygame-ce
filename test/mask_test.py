@@ -6630,6 +6630,33 @@ class MaskModuleTest(unittest.TestCase):
             surf = pygame.surface.Surface((10, 10))
             pygame.mask.from_threshold(surf, color, color)
 
+    def test_from_threshold__othersurface_different_formats(self):
+        """Ensures from_threshold() decodes othersurface with its own format
+        when the two surfaces have different bit depths.
+        """
+        # Every channel of this color is exact in 16 bit (RGB565) too. The
+        # threshold is also mapped with the first surface's format, so it
+        # must not round down to 0 on a 16 bit surface.
+        color = (64, 128, 192)
+        other_color = (200, 100, 0)
+        rect = pygame.Rect(2, 2, 3, 3)
+        expected_count = rect.w * rect.h
+
+        for depth1, depth2 in ((24, 16), (16, 24), (32, 16), (16, 32)):
+            surf = pygame.Surface((8, 8), 0, depth1)
+            surf2 = pygame.Surface((8, 8), 0, depth2)
+            surf.fill(color)
+            surf2.fill(other_color)
+            surf2.fill(color, rect)
+            msg = f"depths={depth1}, {depth2}"
+
+            mask = pygame.mask.from_threshold(
+                surf, (0, 0, 0), (10, 10, 10), othersurface=surf2
+            )
+
+            self.assertEqual(mask.count(), expected_count, msg)
+            self.assertEqual(mask.get_bounding_rects(), [rect], msg)
+
     def test_zero_size_from_surface(self):
         """Ensures from_surface can create masks from zero sized surfaces."""
         for size in ((100, 0), (0, 100), (0, 0)):

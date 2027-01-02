@@ -1028,9 +1028,9 @@ bitmask_threshold(bitmask_t *m, SDL_Surface *surf, PG_PixelFormat *format,
         rshift2 = format2->Rshift;
         gshift2 = format2->Gshift;
         bshift2 = format2->Bshift;
-        rloss2 = PG_FORMAT_R_LOSS(format);
-        gloss2 = PG_FORMAT_G_LOSS(format);
-        bloss2 = PG_FORMAT_B_LOSS(format);
+        rloss2 = PG_FORMAT_R_LOSS(format2);
+        gloss2 = PG_FORMAT_G_LOSS(format2);
+        bloss2 = PG_FORMAT_B_LOSS(format2);
         pixels2 = (Uint8 *)surf2->pixels;
         bpp2 = PG_FORMAT_BytesPerPixel(format2);
     }
