@@ -5,6 +5,9 @@
 #include "include/sse2neon.h"
 #endif /* PG_ENABLE_ARM_NEON */
 
+// In a single-module (BUILD_STATIC) build, these helpers are already defined
+// by simd_blitters_sse2.c
+#if !defined(BUILD_STATIC)
 /* This returns 1 when sse2 is available at runtime but support for it isn't
  * compiled in, 0 in all other cases */
 int
@@ -34,6 +37,7 @@ pg_neon_at_runtime_but_uncompiled()
     }
     return 0;
 }
+#endif /* !defined(BUILD_STATIC) */
 
 #if (defined(__SSE2__) || defined(PG_ENABLE_ARM_NEON))
 

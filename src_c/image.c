@@ -223,7 +223,12 @@ image_save(PyObject *self, PyObject *arg, PyObject *kwarg)
                 /* The SDL documentation didn't specify which negative number
                  * is returned upon error. We want to be sure that result is
                  * either 0 or -1: */
-                result = (SDL_SaveBMP(surf, name) == 0 ? 0 : -1);
+                {
+                    /* Not SDL_SaveBMP: see pg_RWFromFile */
+                    SDL_RWops *out = pg_RWFromFile(name, "wb");
+                    result =
+                        (out && SDL_SaveBMP_RW(surf, out, 1) == 0 ? 0 : -1);
+                }
 #endif
                 Py_END_ALLOW_THREADS;
             }
@@ -1858,7 +1863,7 @@ error:
 static int
 SaveTGA(SDL_Surface *surface, const char *file, int rle)
 {
-    SDL_RWops *out = SDL_RWFromFile(file, "wb");
+    SDL_RWops *out = pg_RWFromFile(file, "wb");
     int ret;
     if (!out) {
         return -1;

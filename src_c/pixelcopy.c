@@ -39,10 +39,8 @@ typedef enum {
     VIEWKIND_RGB
 } _pc_view_kind_t;
 
-#if !defined(BUILD_STATIC)
-
 static int
-_validate_view_format(const char *format)
+_pc_validate_view_format(const char *format)
 {
     int i = 0;
 
@@ -101,7 +99,7 @@ _validate_view_format(const char *format)
 }
 
 static int
-_is_swapped(Py_buffer *view_p)
+_pc_is_swapped(Py_buffer *view_p)
 {
     char ch = view_p->format[0];
 
@@ -118,7 +116,7 @@ _is_swapped(Py_buffer *view_p)
 }
 
 static int
-_view_kind(PyObject *obj, void *view_kind_vptr)
+_pc_view_kind(PyObject *obj, void *view_kind_vptr)
 {
     unsigned long ch;
     _pc_view_kind_t *view_kind_ptr = (_pc_view_kind_t *)view_kind_vptr;
@@ -179,8 +177,6 @@ _view_kind(PyObject *obj, void *view_kind_vptr)
     return 1;
 }
 
-#endif  // BUILD_STATIC
-
 typedef union {
     Uint32 value;
     Uint8 bytes[sizeof(Uint32)];
@@ -224,12 +220,12 @@ _copy_mapped(Py_buffer *view_p, SDL_Surface *surf)
         return -1;
     }
 #if SDL_BYTEORDER == SDL_LIL_ENDIAN
-    if (_is_swapped(view_p)) {
+    if (_pc_is_swapped(view_p)) {
         dst += intsize - 1;
         dz_dst = -1;
     }
 #else
-    if (!_is_swapped(view_p)) {
+    if (!_pc_is_swapped(view_p)) {
         dst += intsize - 1;
         dz_dst = -1;
     }
@@ -322,13 +318,13 @@ _copy_colorplane(Py_buffer *view_p, SDL_Surface *surf,
     }
 #if SDL_BYTEORDER == SDL_LIL_ENDIAN
     dz_pix = 0;
-    if (_is_swapped(view_p)) {
+    if (_pc_is_swapped(view_p)) {
         dst += intsize - 1;
         dz_dst = -1;
     }
 #else
     dz_pix = (unsigned)(sizeof(Uint32) - pixelsize);
-    if (!_is_swapped(view_p)) {
+    if (!_pc_is_swapped(view_p)) {
         dst += intsize - 1;
         dz_dst = -1;
     }
@@ -419,13 +415,13 @@ _copy_unmapped(Py_buffer *view_p, SDL_Surface *surf)
     }
 #if SDL_BYTEORDER == SDL_LIL_ENDIAN
     dz_pix = 0;
-    if (_is_swapped(view_p)) {
+    if (_pc_is_swapped(view_p)) {
         dst += intsize - 1;
         dz_dst = -1;
     }
 #else
     dz_pix = (unsigned)(sizeof(Uint32) - pixelsize);
-    if (!_is_swapped(view_p)) {
+    if (!_pc_is_swapped(view_p)) {
         dst += intsize - 1;
         dz_dst = -1;
     }
@@ -507,7 +503,7 @@ array_to_surface(PyObject *self, PyObject *arg)
         return 0;
     }
 
-    if (_validate_view_format(view_p->format)) {
+    if (_pc_validate_view_format(view_p->format)) {
         return 0;
     }
 
@@ -667,7 +663,7 @@ array_to_surface(PyObject *self, PyObject *arg)
                 }
                 else {
                     size_t offset =
-                        _is_swapped(view_p) ? view_p->itemsize - 1 : 0;
+                        _pc_is_swapped(view_p) ? view_p->itemsize - 1 : 0;
                     stridez_0 =
                         ((Rshift == 0 ? 0
                                       : (Gshift == 0 ? stridez : stridez2)) +
@@ -689,7 +685,7 @@ array_to_surface(PyObject *self, PyObject *arg)
                 }
                 else {
                     size_t offset =
-                        _is_swapped(view_p) ? 0 : view_p->itemsize - 1;
+                        _pc_is_swapped(view_p) ? 0 : view_p->itemsize - 1;
                     stridez_2 =
                         ((Rshift == 0 ? 0
                                       : (Gshift == 0 ? stridez : stridez2)) +
@@ -802,7 +798,7 @@ surface_to_array(PyObject *self, PyObject *args, PyObject *kwds)
 
     if (!PyArg_ParseTupleAndKeywords(
             args, kwds, "OO!|O&BB", keywords, &arrayobj, &pgSurface_Type,
-            &surfobj, _view_kind, (void *)&view_kind, &opaque, &clear)) {
+            &surfobj, _pc_view_kind, (void *)&view_kind, &opaque, &clear)) {
         return 0;
     }
     if (!pgSurface_Lock(surfobj)) {
@@ -814,7 +810,7 @@ surface_to_array(PyObject *self, PyObject *args, PyObject *kwds)
         pgSurface_Unlock(surfobj);
         return 0;
     }
-    if (_validate_view_format(view_p->format)) {
+    if (_pc_validate_view_format(view_p->format)) {
         pgBuffer_Release(&pg_view);
         pgSurface_Unlock(surfobj);
         return 0;
@@ -922,7 +918,7 @@ map_array(PyObject *self, PyObject *args)
     is_tar_alloc = 1;
     tar_view_p = (Py_buffer *)&tar_pg_view;
     tar = (Uint8 *)tar_view_p->buf;
-    if (_validate_view_format(tar_view_p->format)) {
+    if (_pc_validate_view_format(tar_view_p->format)) {
         PyErr_SetString(PyExc_ValueError, "expected an integer target array");
         goto fail;
     }
@@ -944,7 +940,7 @@ map_array(PyObject *self, PyObject *args)
     }
     is_src_alloc = 1;
     src_view_p = (Py_buffer *)&src_pg_view;
-    if (_validate_view_format(src_view_p->format)) {
+    if (_pc_validate_view_format(src_view_p->format)) {
         goto fail;
     }
     src = (Uint8 *)src_view_p->buf;
@@ -1015,7 +1011,7 @@ map_array(PyObject *self, PyObject *args)
             break;
 #if SDL_BYTEORDER == SDL_BIG_ENDIAN
         case 2:
-            if (_is_swapped(tar_view_p)) {
+            if (_pc_is_swapped(tar_view_p)) {
                 tar_byte2 = 1;
             }
             else {
@@ -1023,7 +1019,7 @@ map_array(PyObject *self, PyObject *args)
             }
             break;
         case 3:
-            if (_is_swapped(tar_view_p)) {
+            if (_pc_is_swapped(tar_view_p)) {
                 tar_byte1 = 2;
                 tar_byte2 = 1;
             }
@@ -1034,7 +1030,7 @@ map_array(PyObject *self, PyObject *args)
             break;
 #else
         case 2:
-            if (_is_swapped(tar_view_p)) {
+            if (_pc_is_swapped(tar_view_p)) {
                 tar_byte0 = 1;
             }
             else {
@@ -1042,7 +1038,7 @@ map_array(PyObject *self, PyObject *args)
             }
             break;
         case 3:
-            if (_is_swapped(tar_view_p)) {
+            if (_pc_is_swapped(tar_view_p)) {
                 tar_byte0 = 2;
                 tar_byte1 = 1;
             }
@@ -1053,7 +1049,7 @@ map_array(PyObject *self, PyObject *args)
             break;
 #endif
         case 4:
-            if (_is_swapped(tar_view_p)) {
+            if (_pc_is_swapped(tar_view_p)) {
                 tar_byte0 = 3;
                 tar_byte1 = 2;
                 tar_byte2 = 1;
@@ -1072,7 +1068,7 @@ map_array(PyObject *self, PyObject *args)
     }
 
 #if SDL_BYTEORDER == SDL_LIL_ENDIAN
-    if (_is_swapped(tar_view_p)) {
+    if (_pc_is_swapped(tar_view_p)) {
         tar += tar_itemsize - pix_bytesize;
         tar_padding_start = pix_bytesize - tar_itemsize;
         tar_padding_end = 0;
@@ -1082,7 +1078,7 @@ map_array(PyObject *self, PyObject *args)
         tar_padding_end = tar_itemsize;
     }
 #else
-    if (_is_swapped(tar_view_p)) {
+    if (_pc_is_swapped(tar_view_p)) {
         tar_padding_start = pix_bytesize;
         tar_padding_end = tar_itemsize;
     }
@@ -1190,7 +1186,7 @@ make_surface(PyObject *self, PyObject *arg)
         pgBuffer_Release(&pg_view);
         return RAISE(PyExc_ValueError, "must be a valid 2d or 3d array\n");
     }
-    if (_validate_view_format(view_p->format)) {
+    if (_pc_validate_view_format(view_p->format)) {
         pgBuffer_Release(&pg_view);
         return NULL;
     }

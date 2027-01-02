@@ -2,8 +2,6 @@ from briefcase.bootstraps.base import BaseGuiBootstrap
 
 
 class PygameCEGuiBootstrap(BaseGuiBootstrap):
-    display_name_annotation = "does not support iOS/Android/Web deployment"
-
     def app_source(self):
         return """\
 import importlib.metadata
@@ -27,6 +25,7 @@ def main():
     # set to match the value set in app's desktop file. For pygame_ce, this is
     # set using the SDL_VIDEO_X11_WMCLASS environment variable.
 
+    global SCREEN_WIDTH, SCREEN_HEIGHT
     # Find the name of the module that was used to start the app
     app_module = sys.modules["__main__"].__package__
     # Retrieve the app's metadata
@@ -36,7 +35,11 @@ def main():
 
     pygame.init()
     pygame.display.set_caption(metadata["Formal-Name"])
-    screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
+    if sys.platform in {"android", "ios"}:
+        screen = pygame.display.set_mode((0, 0))
+        SCREEN_WIDTH, SCREEN_HEIGHT = screen.get_size()
+    else:
+        screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
 
     running = True
     while running:
@@ -62,7 +65,7 @@ requires = [
         return """\
 universal_build = true
 requires = [
-    "std-nslog~=1.0.0",
+    "std-nslog~=2.0.0; python_version < '3.14'",
 ]
 """
 
@@ -122,7 +125,7 @@ linuxdeploy_plugins = [
     def pyproject_table_linux_flatpak(self):
         return """\
 flatpak_runtime = "org.freedesktop.Platform"
-flatpak_runtime_version = "23.08"
+flatpak_runtime_version = "26.08"
 flatpak_sdk = "org.freedesktop.Sdk"
 """
 
@@ -134,15 +137,36 @@ requires = [
 
     def pyproject_table_iOS(self):
         return """\
-supported = false
+template_branch = "pygame-ce"
+
+requires = [
+]
+
+info."UISupportedInterfaceOrientations" = [
+    # "UIInterfaceOrientationPortrait",
+	"UIInterfaceOrientationLandscapeLeft",
+	"UIInterfaceOrientationLandscapeRight",
+]
+info."UISupportedInterfaceOrientations~ipad" = [
+	# "UIInterfaceOrientationPortrait",
+	# "UIInterfaceOrientationPortraitUpsideDown",
+	"UIInterfaceOrientationLandscapeLeft",
+	"UIInterfaceOrientationLandscapeRight",
+]
 """
 
     def pyproject_table_android(self):
         return """\
-supported = false
+template_branch = "pygame-ce"
+
+requires = [
+]
+
+screen_orientation = "sensorLandscape"
 """
 
     def pyproject_table_web(self):
         return """\
-supported = false
+requires = [
+]
 """

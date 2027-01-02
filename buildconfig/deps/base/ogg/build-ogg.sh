@@ -3,17 +3,23 @@ set -e -x
 
 cd $(dirname `readlink -f "$0"`)
 
+source ../download.sh
+
 OGG=libogg-1.3.6
 VORBIS=libvorbis-1.3.7
 
-curl -sL --retry 10 http://downloads.xiph.org/releases/ogg/${OGG}.tar.gz > ${OGG}.tar.gz
-curl -sL --retry 10 http://downloads.xiph.org/releases/vorbis/${VORBIS}.tar.gz > ${VORBIS}.tar.gz
+pg_download http://downloads.xiph.org/releases/ogg/${OGG}.tar.gz ${OGG}.tar.gz
+pg_download http://downloads.xiph.org/releases/vorbis/${VORBIS}.tar.gz ${VORBIS}.tar.gz
 sha512sum -c ogg.sha512
 
 tar xzf ${OGG}.tar.gz
 cd $OGG
 
-cmake . $PG_BASE_CMAKE_FLAGS
+if [ -n "$PG_MOBILE_OS" ]; then
+    PG_OGG_EXTRA_ARGS="-DINSTALL_DOCS=OFF"
+fi
+
+cmake . $PG_BASE_CMAKE_FLAGS $PG_OGG_EXTRA_ARGS
 make
 make install
 
@@ -24,6 +30,13 @@ if [ -n "$WIN_ARCH" ]; then
 fi
 
 cd ..
+
+if [ -n "$PG_MOBILE_OS" ]; then
+    # On mobile, SDL2_mixer decodes Ogg Vorbis with its vendored stb_vorbis,
+    # so libvorbis isn't built. (It is still downloaded above, because
+    # ogg.sha512 verifies both archives.)
+    exit 0
+fi
 
 tar xzf ${VORBIS}.tar.gz
 cd $VORBIS

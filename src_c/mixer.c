@@ -333,6 +333,8 @@ _init(int freq, int size, int channels, int chunk, char *devicename,
     PyObject *music;
     char *drivername;
 
+    PG_ANDROID_JNI_CHECK(NULL);
+
     if (!freq) {
         freq = request_frequency;
     }

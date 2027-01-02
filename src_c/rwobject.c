@@ -676,7 +676,7 @@ _rwops_from_pystr(PyObject *obj, char **extptr)
     }
 
     encoded = PyBytes_AS_STRING(oencoded);
-    rw = SDL_RWFromFile(encoded, "rb");
+    rw = pg_RWFromFile(encoded, "rb");
 
     if (rw) {
         /* If a valid extptr has been passed, populate it with a dynamically

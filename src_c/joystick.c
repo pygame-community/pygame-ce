@@ -38,6 +38,7 @@ pgJoystick_GetDeviceIndexByInstanceID(int);
 static PyObject *
 init(PyObject *self, PyObject *_null)
 {
+    PG_ANDROID_JNI_CHECK(NULL);
     if (!SDL_WasInit(SDL_INIT_JOYSTICK)) {
         if (!PG_InitSubSystem(SDL_INIT_JOYSTICK)) {
             return RAISE(pgExc_SDLError, SDL_GetError());
