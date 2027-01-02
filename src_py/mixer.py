@@ -468,6 +468,9 @@ class Sound:
         ucode = {1: "B", 2: "H", 4: "I"}[mv.itemsize]
         samples = memoryview(mv.tobytes()).cast(ucode)  # flat unsigned words
 
+        if itemsize == mv.itemsize:
+            return mv.tobytes()
+
         if itemsize == 1:
             out = bytearray(len(samples))
             for i, v in enumerate(samples):
@@ -703,7 +706,10 @@ class Channel:
         self._effects_expired = True
 
         if self._end_event and pygame.display.get_init():
-            pygame.event.post(pygame.Event(self._end_event, {}))
+            # Like SDL2, only user events say which channel it was
+            is_user_event = pygame.USEREVENT <= self._end_event < pygame.NUMEVENTS
+            attrs = {"code": self._id} if is_user_event else {}
+            pygame.event.post(pygame.Event(self._end_event, attrs))
 
         # Be sure to set the sound back to None when it's done playing!
         self._sound = None
@@ -726,13 +732,18 @@ class Channel:
             raise TypeError("The argument must be an instance of Sound")
         sound._init_check()
 
-        if self._effects_expired or self._sound is not None:
+        # Finish the old sound first. This runs the stopped callback, which posts
+        # the end event, and can't clear self._sound after it's set below.
+        self._queued_sound = None
+        self._loops_left = 0
+        self._track.stop()
+
+        if self._effects_expired:
             self._track.set_3d_position(None)  # also clears stereo panning
             self._stereo_panned = False
             self._effects_expired = False
 
         self._sound = sound
-        self._queued_sound = None
         self._track.set_audio(sound._audio)
         self._update_gain()
 
@@ -841,8 +852,9 @@ class Channel:
 
     def set_endevent(self, type: int = 0, /) -> None:
         if not isinstance(type, int):
+            # The type() builtin is shadowed by the argument here
             raise TypeError(
-                f"'{type(id).__name__}'object cannot be interpreted as an integer"
+                f"'{type.__class__.__name__}' object cannot be interpreted as an integer"
             )
 
         self._end_event = type
@@ -894,26 +906,32 @@ class MusicImplementation:
 
             self._queued_loops = 0
 
+    def _stop_silently(self) -> None:
+        # Replacing or unloading music doesn't count as it ending, so stop
+        # (and clear the queue) without posting the end event.
+        end_event, self._end_event = self._end_event, 0
+        self.stop()
+        self._end_event = end_event
+
     def load(self, filename, namehint: str = "") -> None:
         if self._track is None:
             raise pygame.error("mixer not initialized")
 
-        self._audio = _sdl3_mixer.Audio(
+        # If this fails, the current music keeps playing
+        audio = _sdl3_mixer.Audio(
             filename, predecode=False, preferred_mixer=MixerInternals.mixer
         )
-        self._track.set_audio(self._audio)
 
-        # Reset old queue state on fresh load
-        self._queued_audio = None
-        self._queued_loops = 0
+        self._stop_silently()
+        self._audio = audio
+        self._track.set_audio(audio)
 
     def unload(self) -> None:
         if self._track is None:
             raise pygame.error("mixer not initialized")
 
+        self._stop_silently()
         self._audio = None
-        self._queued_audio = None
-        self._queued_loops = 0
         self._track.set_audio(None)
 
     def play(self, loops: int = 0, start: float = 0.0, fade_ms: int = 0) -> None:
@@ -972,7 +990,9 @@ class MusicImplementation:
         if self._track is None:
             raise pygame.error("mixer not initialized")
 
-        self._track.gain = volume
+        # Like Sound.set_volume: ignore negative values, and cap at 1.0
+        if volume >= 0.0:
+            self._track.gain = min(volume, 1.0)
 
     def get_volume(self) -> float:
         if self._track is None:
@@ -1012,7 +1032,7 @@ class MusicImplementation:
         )
         self._queued_loops = loops
 
-    def set_endevent(self, event_type: int, /) -> None:
+    def set_endevent(self, event_type: int = 0, /) -> None:
         if not isinstance(event_type, int):
             raise TypeError(
                 f"'{type(event_type).__name__}'object cannot be interpreted as an integer"

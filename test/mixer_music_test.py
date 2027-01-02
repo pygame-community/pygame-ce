@@ -425,18 +425,26 @@ class MixerMusicModuleTest(unittest.TestCase):
 
         self.fail()
 
-    def todo_test_load(self):
-        # __doc__ (as of 2008-08-02) for pygame.mixer_music.load:
+    def test_load__while_playing(self):
+        """Ensure load and unload stop playback, without posting the endevent."""
+        filename = example_path(os.path.join("data", "house_lo.wav"))
+        event_type = pygame.event.custom_type()
+        pygame.display.init()
+        self.addCleanup(pygame.display.quit)
+        pygame.mixer.music.load(filename)
+        pygame.mixer.music.set_endevent(event_type)
 
-        # This will load a music file and prepare it for playback. If a music
-        # stream is already playing it will be stopped. This does not start
-        # the music playing.
-        #
-        # Music can only be loaded from filenames, not python file objects
-        # like the other pygame loading functions.
-        #
+        for function, args in (
+            (pygame.mixer.music.load, (filename,)),
+            (pygame.mixer.music.unload, ()),
+        ):
+            pygame.mixer.music.play()
+            function(*args)
+            self.assertFalse(pygame.mixer.music.get_busy())
+            self.assertEqual(pygame.event.get(event_type), [])
 
-        self.fail()
+        pygame.mixer.music.set_endevent()
+        self.assertEqual(pygame.mixer.music.get_endevent(), pygame.NOEVENT)
 
     def todo_test_get_volume(self):
         # __doc__ (as of 2008-08-02) for pygame.mixer_music.get_volume:
@@ -501,14 +509,13 @@ class MixerMusicModuleTest(unittest.TestCase):
 
         self.fail()
 
-    def todo_test_set_volume(self):
-        # __doc__ (as of 2008-08-02) for pygame.mixer_music.set_volume:
-
-        # Set the volume of the music playback. The value argument is between
-        # 0.0 and 1.0. When new music is loaded the volume is reset.
-        #
-
-        self.fail()
+    def test_set_volume(self):
+        """Ensure negative volumes are ignored, and volume is capped at 1.0."""
+        pygame.mixer.music.set_volume(0.5)
+        pygame.mixer.music.set_volume(-1)
+        self.assertEqual(pygame.mixer.music.get_volume(), 0.5)
+        pygame.mixer.music.set_volume(3)
+        self.assertEqual(pygame.mixer.music.get_volume(), 1.0)
 
     def todo_test_set_pos(self):
         # __doc__ (as of 2010-24-05) for pygame.mixer_music.set_pos:

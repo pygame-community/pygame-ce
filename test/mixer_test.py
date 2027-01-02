@@ -1156,10 +1156,16 @@ class ChannelTypeTest(unittest.TestCase):
             ch.stop()
             pygame.time.delay(1)
             self.assertEqual(
-                len([ev for ev in pygame.event.get() if ev.type == event_type]),
-                1,
+                [ev.code for ev in pygame.event.get(event_type)],
+                [ch.id],
                 "there should be exactly one event_type event in the queue",
             )
+
+            # Interrupting a sound posts the event too
+            ch.play(sound)
+            ch.play(sound)
+            self.assertEqual(len(pygame.event.get(event_type)), 1)
+            ch.stop()
 
         finally:
             pygame.display.quit()

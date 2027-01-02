@@ -151,6 +151,7 @@ class SndarrayTest(unittest.TestCase):
 
         arr = array([[0.0, -1.0], [-1.0, 0], [1.0, 0], [0, 1.0]], float32)
         newsound = pygame.mixer.Sound(array=arr)
+        self.assertEqual(newsound.get_raw(), arr.tobytes())
         pygame.mixer.quit()
 
 
