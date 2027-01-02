@@ -159,7 +159,7 @@ four_floats_from_obj(PyObject *obj, float *val1, float *val2, float *val3,
 #define RectImport_PythonNumberCheck PyLong_Check
 #define RectImport_PythonNumberAsPrimitiveType PyLong_AsLong
 #define RectImport_PrimitiveTypeAsPythonNumber PyLong_FromLong
-#ifdef PYPY_VERSION
+#if defined(PYPY_VERSION) && PYPY_VERSION_NUM < 0x08000000
 #define RectOptional_FREELIST
 #define RectOptional_FreelistlimitNumberName PG_RECT_FREELIST_MAX
 #define RectOptional_FreelistlimitNumber 49152
@@ -278,7 +278,7 @@ four_floats_from_obj(PyObject *obj, float *val1, float *val2, float *val3,
 #define RectImport_PythonNumberCheck PyFloat_Check
 #define RectImport_PythonNumberAsPrimitiveType PyFloat_AsDouble
 #define RectImport_PrimitiveTypeAsPythonNumber pg_PyFloat_FromFloat
-#ifdef PYPY_VERSION
+#if defined(PYPY_VERSION) && PYPY_VERSION_NUM < 0x08000000
 #define RectOptional_FREELIST
 #define RectOptional_FreelistlimitNumberName PG_FRECT_FREELIST_MAX
 #define RectOptional_FreelistlimitNumber 49152
