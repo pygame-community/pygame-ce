@@ -1,4 +1,5 @@
 import math
+import platform
 import unittest
 from collections.abc import Collection, Sequence
 
@@ -927,20 +928,19 @@ class RectTypeTest(unittest.TestCase):
         self.assertEqual(r.height * 2, r2.height)
 
     def test_scale_by__larger_single_argument_kwarg(self):
-        """The scale method scales around the center of the rectangle using
-        keyword arguments 'x' and 'y'"""
+        """scale_by(x=...) scales only the x axis"""
         r = Rect(2, 4, 6, 8)
         r2 = r.scale_by(x=2)
-        expected_new_relcenter = r.size
+        expected_new_relcenter = r.w, r.h // 2
 
         self.assertEqual(expected_new_relcenter, r2.relcenter)
         self.assertEqual(r.center, r2.center)
         self.assertEqual(r.left - 3, r2.left)
-        self.assertEqual(r.top - 4, r2.top)
+        self.assertEqual(r.top, r2.top)
         self.assertEqual(r.right + 3, r2.right)
-        self.assertEqual(r.bottom + 4, r2.bottom)
+        self.assertEqual(r.bottom, r2.bottom)
         self.assertEqual(r.width * 2, r2.width)
-        self.assertEqual(r.height * 2, r2.height)
+        self.assertEqual(r.height, r2.height)
 
     def test_scale_by__smaller_single_argument(self):
         """The scale method scales around the center of the rectangle"""
@@ -1194,16 +1194,105 @@ class RectTypeTest(unittest.TestCase):
         self.assertEqual(r.width * 2, r2.width)
         self.assertEqual(r.height * 4, r2.height)
 
+    def test_scale_by__signatures(self):
+        """Each supported scale_by signature matches the two-factor form."""
+        r = Rect(2, 4, 6, 8)
+        two = r.scale_by(3, 4)
+        both = r.scale_by(3, 3)
+        x_only = r.scale_by(3, 1)
+        y_only = r.scale_by(1, 3)
+
+        self.assertEqual(r.scale_by(x=3), x_only)
+        self.assertEqual(r.scale_by(y=3), y_only)
+        self.assertEqual(r.scale_by(x=3, y=4), two)
+        self.assertEqual(r.scale_by(3, y=4), two)
+        self.assertEqual(r.scale_by(3), both)
+        self.assertEqual(r.scale_by((3, 4)), two)
+        self.assertEqual(r.scale_by(scale_by=3), both)
+        self.assertEqual(r.scale_by(scale_by=(3, 4)), two)
+
+        with self.assertRaises(TypeError):
+            r.scale_by("a", "b", "c", "d", scale_by=(1, 1))
+
+    def test_scale_by_ip__signatures(self):
+        """Each supported scale_by_ip signature matches the two-factor form."""
+        r = Rect(2, 4, 6, 8)
+        two = r.scale_by(3, 4)
+        both = r.scale_by(3, 3)
+        x_only = r.scale_by(3, 1)
+        y_only = r.scale_by(1, 3)
+
+        def scaled_ip(*args, **kwargs):
+            r2 = Rect(r)
+            r2.scale_by_ip(*args, **kwargs)
+            return r2
+
+        self.assertEqual(scaled_ip(3, 4), two)
+        self.assertEqual(scaled_ip(x=3), x_only)
+        self.assertEqual(scaled_ip(y=3), y_only)
+        self.assertEqual(scaled_ip(x=3, y=4), two)
+        self.assertEqual(scaled_ip(3, y=4), two)
+        self.assertEqual(scaled_ip(3), both)
+        self.assertEqual(scaled_ip((3, 4)), two)
+        self.assertEqual(scaled_ip(scale_by=3), both)
+        self.assertEqual(scaled_ip(scale_by=(3, 4)), two)
+
+        with self.assertRaises(TypeError):
+            r.scale_by_ip("a", "b", "c", "d", scale_by=(1, 1))
+
+    def test_scale_by__single_axis_preserves_untouched_axis(self):
+        """Scaling one axis leaves the other axis completely unchanged."""
+        r = Rect(2, 4, 6, 9)
+        self.assertEqual(r.scale_by(x=2), Rect(-1, 4, 12, 9))
+        r.scale_by_ip(x=2)
+        self.assertEqual(r, Rect(-1, 4, 12, 9))
+
+        r = Rect(2, 4, 7, 8)
+        self.assertEqual(r.scale_by(y=2), Rect(2, 0, 7, 16))
+        r.scale_by_ip(y=2)
+        self.assertEqual(r, Rect(2, 0, 7, 16))
+
+        r = Rect(2, 4, 7, 9)
+        for factor in (0, -2, 1, 0.5):
+            x_only = r.scale_by(x=factor)
+            y_only = r.scale_by(y=factor)
+            self.assertEqual((x_only.y, x_only.h), (r.y, r.h))
+            self.assertEqual((y_only.x, y_only.w), (r.x, r.w))
+
+    @unittest.skipIf(
+        platform.python_implementation() == "PyPy",
+        "PyPy does not finalize the copied rectangle immediately",
+    )
+    def test_scale_by__invalid_arguments_release_copy(self):
+        destroyed = []
+
+        class TrackedRect(Rect):
+            def __del__(self):
+                destroyed.append(True)
+
+        for args, kwargs in (
+            ((1,), {"scale_by": (1, 1)}),
+            ((), {"x": "invalid"}),
+            ((), {}),
+        ):
+            with self.subTest(args=args, kwargs=kwargs):
+                r = TrackedRect(2, 4, 6, 9)
+                destroyed.clear()
+                with self.assertRaises(TypeError):
+                    r.scale_by(*args, **kwargs)
+                self.assertEqual(len(destroyed), 1)
+                self.assertEqual(tuple(r), (2, 4, 6, 9))
+
     def test_scale_by_ip__kwarg_exceptions(self):
         """The scale method scales around the center of the rectangle using
         keyword argument 'scale_by'. Tests for incorrect keyword args"""
         r = Rect(2, 4, 6, 8)
 
         with self.assertRaises(TypeError):
-            r.scale_by_ip(scale_by=2)
+            r.scale_by_ip(scale_by=(1, 2), y=1)
 
         with self.assertRaises(TypeError):
-            r.scale_by_ip(scale_by=(1, 2), y=1)
+            r.scale_by_ip("a", "b", "c", "d", scale_by=(1, 1))
 
     def test_clamp(self):
         r = Rect(10, 10, 10, 10)
@@ -3166,21 +3255,20 @@ class FRectTypeTest(RectTypeTest):
         self.assertAlmostEqual5(r.height * 2.3, r2.height)
 
     def test_scale_by__larger_single_argument_kwarg(self):
-        """The scale method scales around the center of the rectangle using
-        keyword arguments 'x' and 'y'"""
+        """scale_by(x=...) scales only the x axis"""
         r = FRect(2.1, 4, 6, 8.9)
         r2 = r.scale_by(x=2.3)
-        expected_new_relcenter = r.w * 1.15, r.h * 1.15
+        expected_new_relcenter = r.w * 1.15, r.h * 0.5
 
         self.assertSeqAlmostEqual5(expected_new_relcenter, r2.relcenter)
         self.assertSeqAlmostEqual5(r.center, r2.center)
         # ((w * scaling) - w) / 2 -> 3.9
         self.assertAlmostEqual5(r.left - 3.9, r2.left)
-        self.assertAlmostEqual5(r.top - 5.785, r2.top)
+        self.assertAlmostEqual5(r.top, r2.top)
         self.assertAlmostEqual5(r.right + 3.9, r2.right)
-        self.assertAlmostEqual5(r.bottom + 5.785, r2.bottom)
+        self.assertAlmostEqual5(r.bottom, r2.bottom)
         self.assertAlmostEqual5(r.width * 2.3, r2.width)
-        self.assertAlmostEqual5(r.height * 2.3, r2.height)
+        self.assertAlmostEqual5(r.height, r2.height)
 
     def test_scale_by__smaller_single_argument(self):
         """The scale method scales around the center of the rectangle"""
@@ -3443,10 +3531,10 @@ class FRectTypeTest(RectTypeTest):
         r = FRect(2.1, 4, 6, 8.9)
 
         with self.assertRaises(TypeError):
-            r.scale_by_ip(scale_by=2)
+            r.scale_by_ip(scale_by=(1, 2), y=1)
 
         with self.assertRaises(TypeError):
-            r.scale_by_ip(scale_by=(1, 2), y=1)
+            r.scale_by_ip("a", "b", "c", "d", scale_by=(1, 1))
 
     def test_frect_subscript(self):
         r = FRect(1.2, 2.4, 3.6, 4.8)
