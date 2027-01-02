@@ -304,4 +304,25 @@ events related to controllers.
 
       .. ## Controller.set_led ##
 
+   .. method:: send_effect
+
+      | :sl:`Send a device-specific effect packet to the controller`
+      | :sg:`send_effect(data) -> bool`
+
+      Send a raw, device-specific effect packet to the controller. ``data``
+      can be a bytes-like object (for example ``bytes`` or ``bytearray``) or a
+      sequence of ints from 0 to 255, converted as ``bytes(data)`` would.
+      This gives access to features that have no dedicated function, such as
+      the adaptive triggers of the PlayStation 5 DualSense controller. The
+      meaning of the bytes depends entirely on the device: see the SDL
+      documentation of ``SDL_GameControllerSendEffect`` (SDL2) or
+      ``SDL_SendGamepadEffect`` (SDL3) for the supported devices and formats.
+
+      Returns True if the packet was sent, or False if the controller does not
+      support custom effects. See :meth:`pygame.joystick.Joystick.send_effect`.
+
+      .. versionadded:: 3.0.0
+
+      .. ## Controller.send_effect ##
+
 .. ## pygame._sdl2.controller ##

@@ -565,6 +565,47 @@ joy_set_led(PyObject *self, PyObject *arg)
 #endif
 }
 
+static PyObject *
+joy_send_effect(PyObject *self, PyObject *arg)
+{
+    SDL_Joystick *joy = pgJoystick_AsSDL(self);
+    PyObject *data;
+    int ok;
+
+    JOYSTICK_INIT_CHECK();
+    if (!joy) {
+        return RAISE(pgExc_SDLError, "Joystick not initialized");
+    }
+
+    // Accepts a bytes-like object or an iterable of ints in range(256),
+    // like bytes() does (TypeError/ValueError already set on failure)
+    data = PyBytes_FromObject(arg);
+    if (!data) {
+        return NULL;
+    }
+    if (PyBytes_GET_SIZE(data) > INT_MAX) {
+        Py_DECREF(data);
+        return RAISE(PyExc_ValueError, "effect data is too large");
+    }
+
+#if SDL_VERSION_ATLEAST(3, 0, 0)
+    ok = SDL_SendJoystickEffect(joy, PyBytes_AS_STRING(data),
+                                (int)PyBytes_GET_SIZE(data));
+    if (!ok) {
+        // Clear the error message, for example if the joystick doesn't
+        // support custom effects
+        (void)SDL_GetError();
+    }
+#elif SDL_VERSION_ATLEAST(2, 0, 16)
+    ok = SDL_JoystickSendEffect(joy, PyBytes_AS_STRING(data),
+                                (int)PyBytes_GET_SIZE(data)) == 0;
+#else
+    ok = 0;
+#endif
+    Py_DECREF(data);
+    return PyBool_FromLong(ok);
+}
+
 static PyMethodDef joy_methods[] = {
     {"init", joy_init, METH_NOARGS, DOC_JOYSTICK_JOYSTICK_INIT},
     {"quit", joy_quit, METH_NOARGS, DOC_JOYSTICK_JOYSTICK_QUIT},
@@ -595,6 +636,7 @@ static PyMethodDef joy_methods[] = {
      DOC_JOYSTICK_JOYSTICK_GETNUMHATS},
     {"get_hat", joy_get_hat, METH_VARARGS, DOC_JOYSTICK_JOYSTICK_GETHAT},
     {"set_led", joy_set_led, METH_O, DOC_JOYSTICK_JOYSTICK_SETLED},
+    {"send_effect", joy_send_effect, METH_O, DOC_JOYSTICK_JOYSTICK_SENDEFFECT},
 
     {NULL, NULL, 0, NULL}};
 

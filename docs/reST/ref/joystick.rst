@@ -372,6 +372,41 @@ variable. See :ref:`environment variables <environment-variables>` for more deta
 
       .. ## Joystick.set_led ##
 
+   .. method:: send_effect
+
+      | :sl:`Send a device-specific effect packet to the joystick`
+      | :sg:`send_effect(data) -> bool`
+
+      Send a raw, device-specific effect packet to the joystick. ``data`` can
+      be a bytes-like object (for example ``bytes`` or ``bytearray``) or a
+      sequence of ints from 0 to 255, like a list: it is converted as
+      ``bytes(data)`` would, so an int out of range raises ``ValueError``. This
+      gives access to features that have no dedicated function, such as the
+      adaptive triggers of the PlayStation 5 DualSense controller or custom
+      effects on the PlayStation 4 DualShock 4. The meaning of the bytes
+      depends entirely on the device: see the SDL documentation of
+      ``SDL_JoystickSendEffect`` (SDL2) or ``SDL_SendJoystickEffect`` (SDL3)
+      for the supported devices and formats.
+
+      Returns True if the packet was sent, or False if the joystick does not
+      support custom effects (for example most non-PlayStation controllers).
+      Nothing is checked about the content of the packet: sending a wrong
+      packet to a supported device may make it behave unexpectedly until it
+      is reset.
+
+      Example: constant resistance on both triggers of a DualSense, using the
+      packet layout of SDL's ``testcontroller.c`` (47 bytes: which triggers to
+      change in byte 0, right trigger effect from byte 10, left from byte 21)::
+
+          data = [0] * 47
+          data[0] = 0x04 | 0x08  # change the right and left trigger effects
+          data[10:13] = data[21:24] = [0x01, 0, 110]  # resistance
+          joystick.send_effect(data)
+
+      .. versionadded:: 3.0.0
+
+      .. ## Joystick.send_effect ##
+
    .. ## pygame.joystick.Joystick ##
 
 .. ## pygame.joystick ##
