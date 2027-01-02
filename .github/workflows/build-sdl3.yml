@@ -92,44 +92,44 @@ jobs:
     - name: Install SDL3
       if: matrix.os != 'windows-latest'
       run: |
-        git clone https://github.com/libsdl-org/SDL
+        git clone --depth 1 https://github.com/libsdl-org/SDL
         cd SDL
         mkdir build
         cd build
-        cmake -DCMAKE_BUILD_TYPE=Release ..
+        cmake -DCMAKE_BUILD_TYPE=Release -DSDL_TESTS=OFF ..
         cmake --build . --config Release --parallel
         sudo cmake --install . --config Release
 
     - name: Install SDL3_image
       if: matrix.os != 'windows-latest'
       run: |
-        git clone https://github.com/libsdl-org/SDL_image
+        git clone --depth 1 https://github.com/libsdl-org/SDL_image
         cd SDL_image
         mkdir build
         cd build
-        cmake -DCMAKE_BUILD_TYPE=Release ..
+        cmake -DCMAKE_BUILD_TYPE=Release -DSDLIMAGE_SAMPLES=OFF ..
         cmake --build . --config Release --parallel
         sudo cmake --install . --config Release
 
     - name: Install SDL3_ttf
       if: matrix.os != 'windows-latest'
       run: |
-        git clone https://github.com/libsdl-org/SDL_ttf
+        git clone --depth 1 https://github.com/libsdl-org/SDL_ttf
         cd SDL_ttf
         mkdir build
         cd build
-        cmake -DCMAKE_BUILD_TYPE=Release ..
+        cmake -DCMAKE_BUILD_TYPE=Release -DSDLTTF_SAMPLES=OFF ..
         cmake --build . --config Release --parallel
         sudo cmake --install . --config Release
 
     - name: Install SDL3_mixer
       if: matrix.os != 'windows-latest'
       run: |
-        git clone https://github.com/libsdl-org/SDL_mixer
+        git clone --depth 1 https://github.com/libsdl-org/SDL_mixer
         cd SDL_mixer
         mkdir build
         cd build
-        cmake -DCMAKE_BUILD_TYPE=Release ..
+        cmake -DCMAKE_BUILD_TYPE=Release -DSDLMIXER_TESTS=OFF -DSDLMIXER_EXAMPLES=OFF ..
         cmake --build . --config Release --parallel
         sudo cmake --install . --config Release
 

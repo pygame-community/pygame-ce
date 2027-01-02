@@ -124,33 +124,27 @@ jobs:
         name: pygame-multiarch-${{ matrix.arch }}-dist
         path: ~/artifacts/*.whl
 
-  # test wheels built on armv7 on armv6. Why?
-  # because piwheels expects the same armv7 wheel to work on both armv7 and armv6
-  test-armv7-on-armv6:
-    needs: build-multiarch
-    name: Debian (Bookworm - 12) [build - armv7, test - armv6]
-    runs-on: ubuntu-22.04
-    steps:
-    - name: Download all multiarch artifacts
-      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-      with:
-        name: pygame-multiarch-armv7-dist
-        path: ~/artifacts
-
-    - name: Rename arm wheel in artifacts
+    # test wheels built on armv7 on armv6. Why?
+    # because piwheels expects the same armv7 wheel to work on both armv7 and armv6.
+    # This runs in the armv7 job, whose packages permission lets it pull the armv6
+    # container cached by the armv6 job, and it doesn't wait for the other arches.
+    - name: Rename armv7 wheel for armv6
+      if: matrix.arch == 'armv7'
       run: |
+        mkdir ~/armv6_artifacts
         cd ~/artifacts
-        for f in *; do
-          mv "$f" "${f//armv7l/armv6l}"
+        for f in *.whl; do
+          cp "$f" ~/armv6_artifacts/"${f//armv7l/armv6l}"
         done
 
     - name: Test armv7 wheel on armv6
+      if: matrix.arch == 'armv7'
       uses: uraimo/run-on-arch-action@fa1f3e7de95534497266c7265950b5188355fbfb # v3.2.1
       with:
         arch: armv6
         distro: bookworm
         githubToken: ${{ github.token }}
-        dockerRunArgs: --volume ~/artifacts:/artifacts_new
+        dockerRunArgs: --volume ~/armv6_artifacts:/artifacts_new
         shell: /bin/sh
         install: ${{ env.INSTALL_CMD }}
         run: |
